@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+.ruff_cache/
+.DS_Store
+*.pyc
+data/
+*.bin
+*.parquet
+*.pt
+*.safetensors
+.env
+secrets.env

@@ -1,0 +1,96 @@
+{
+  "snake": {
+    "std_gpt4": {
+      "tokens": 220117,
+      "bytes": 826137,
+      "first": 44697,
+      "changed": 7825,
+      "same": 33342,
+      "same_shared": 33171,
+      "changed_shared": 2211
+    },
+    "std_o200k": {
+      "tokens": 219933,
+      "bytes": 826137,
+      "first": 44697,
+      "changed": 7825,
+      "same": 33342,
+      "same_shared": 33166,
+      "changed_shared": 2215
+    },
+    "std_clean": {
+      "tokens": 272192,
+      "bytes": 826137,
+      "first": 44697,
+      "changed": 7825,
+      "same": 33342,
+      "same_shared": 31671,
+      "changed_shared": 5478
+    },
+    "fac_w_only": {
+      "tokens": 271109,
+      "bytes": 826137,
+      "first": 44697,
+      "changed": 7825,
+      "changed_shared": 7825,
+      "same": 33342,
+      "same_shared": 33342
+    },
+    "qwen": {
+      "tokens": 228074,
+      "bytes": 826137,
+      "first": 44697,
+      "changed": 7825,
+      "same": 33342,
+      "same_shared": 33148,
+      "changed_shared": 1796
+    }
+  },
+  "camel": {
+    "std_gpt4": {
+      "tokens": 209295,
+      "bytes": 820502,
+      "first": 39218,
+      "changed": 7588,
+      "changed_shared": 2816,
+      "same": 30162,
+      "same_shared": 29929
+    },
+    "std_o200k": {
+      "tokens": 210578,
+      "bytes": 820502,
+      "first": 39218,
+      "changed": 7588,
+      "changed_shared": 2875,
+      "same": 30162,
+      "same_shared": 29937
+    },
+    "std_clean": {
+      "tokens": 270752,
+      "bytes": 820502,
+      "first": 39218,
+      "changed": 7588,
+      "changed_shared": 5673,
+      "same": 30162,
+      "same_shared": 29040
+    },
+    "fac_w_only": {
+      "tokens": 270793,
+      "bytes": 820502,
+      "first": 39218,
+      "changed": 7588,
+      "changed_shared": 7588,
+      "same": 30162,
+      "same_shared": 30162
+    },
+    "qwen": {
+      "tokens": 224949,
+      "bytes": 820502,
+      "first": 39218,
+      "changed": 7588,
+      "changed_shared": 2447,
+      "same": 30162,
+      "same_shared": 29899
+    }
+  }
+}

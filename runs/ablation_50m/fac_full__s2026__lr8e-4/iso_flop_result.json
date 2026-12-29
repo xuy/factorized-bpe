@@ -1,0 +1,23 @@
+{
+  "phase": "iso_flop_final",
+  "step": 3418,
+  "tokens_seen": 448004096,
+  "bytes_seen": 1906114474,
+  "non_emb_flops": 1.6651215534292992e+17,
+  "total_flops": 2.6798168542386586e+17,
+  "wall_sec": 3137.77,
+  "train_loss_tok": 3.38553,
+  "bpb_english": 1.12814,
+  "nll_tok_english": 3.56514,
+  "bpb_code": 1.37619,
+  "nll_tok_code": 2.33708,
+  "bpb_multilingual": 1.2268,
+  "nll_tok_multilingual": 3.17436,
+  "bpb_overall": 1.2471,
+  "bpb_weighted": 1.19509,
+  "probe_sent_lower_bpb": 1.06254,
+  "probe_sent_title_bpb": 0.94881,
+  "probe_sent_parens_bpb": 1.31986,
+  "probe_sent_snake_code_bpb": 0.99189,
+  "probe_prose_spread_bpb": 0.37106
+}

@@ -1,0 +1,147 @@
+{
+  "common_bytes": 3500048964,
+  "common_non_emb_flops": 2.8942326357295104e+17,
+  "common_total_flops": 3.8207493700898e+17,
+  "iso_byte": {
+    "std_65k": {
+      "weighted": 1.0016409365412753,
+      "english": 1.10613660610444,
+      "code": 0.6810634199459122,
+      "multilingual": 1.1416690835486711
+    },
+    "std_16k": {
+      "weighted": 1.0203805565880968,
+      "english": 1.1285492094755152,
+      "code": 0.6878812039019349,
+      "multilingual": 1.1684562670698935
+    },
+    "fac_65k": {
+      "weighted": 0.9881164043603242,
+      "english": 1.0951941239977088,
+      "code": 0.6615760695451784,
+      "multilingual": 1.1217998496786832
+    },
+    "fac_pruned_16k": {
+      "weighted": 1.01336,
+      "english": 1.12438,
+      "code": 0.67564,
+      "multilingual": 1.14758
+    }
+  },
+  "iso_non_emb_flop_wsd_plateau": {
+    "std_65k": {
+      "weighted": 1.05002,
+      "english": 1.1519,
+      "code": 0.72918,
+      "multilingual": 1.22789
+    },
+    "std_16k": {
+      "weighted": 1.07928,
+      "english": 1.18227,
+      "code": 0.75288,
+      "multilingual": 1.26939
+    },
+    "fac_65k": {
+      "weighted": 1.04596,
+      "english": 1.1486,
+      "code": 0.72396,
+      "multilingual": 1.21893
+    },
+    "fac_pruned_16k": {
+      "weighted": 1.09578,
+      "english": 1.20192,
+      "code": 0.76189,
+      "multilingual": 1.27926
+    }
+  },
+  "iso_non_emb_flop": {
+    "std_65k": {
+      "weighted": 1.00158,
+      "english": 1.10608,
+      "code": 0.681,
+      "multilingual": 1.14156
+    },
+    "std_16k": {
+      "weighted": 1.06439785,
+      "english": 1.1692392,
+      "code": 0.73365415,
+      "multilingual": 1.2503463
+    },
+    "fac_65k": {
+      "weighted": 1.0291222333333334,
+      "english": 1.1337009166666667,
+      "code": 0.7021119333333333,
+      "multilingual": 1.19997315
+    },
+    "fac_pruned_16k": {
+      "weighted": 1.0807769333333332,
+      "english": 1.1882806833333333,
+      "code": 0.7439410333333334,
+      "multilingual": 1.2598898333333333
+    }
+  },
+  "iso_total_flop": {
+    "std_65k": {
+      "weighted": 1.0488998238847707,
+      "english": 1.1507590798826368,
+      "code": 0.7282867876728237,
+      "multilingual": 1.2259315221514782
+    },
+    "std_16k": {
+      "weighted": 1.02036,
+      "english": 1.12853,
+      "code": 0.68786,
+      "multilingual": 1.16842
+    },
+    "fac_65k": {
+      "weighted": 1.0448141989409583,
+      "english": 1.1477116686145024,
+      "code": 0.722090599337112,
+      "multilingual": 1.2177951810597352
+    },
+    "fac_pruned_16k": {
+      "weighted": 1.0694349666666667,
+      "english": 1.1780300666666668,
+      "code": 0.7311618999999999,
+      "multilingual": 1.2403788999999998
+    }
+  },
+  "probes": {
+    "std_65k": {
+      "probe_case_lower_mid_bpb": 0.80049,
+      "probe_case_title_start_bpb": 2.07609,
+      "probe_case_after_colon_bpb": 1.5747,
+      "probe_case_in_parens_bpb": 2.28275,
+      "probe_case_mean_spread_bpb": 1.51835,
+      "probe_spelling_char_bpb": 2.56709,
+      "probe_code_edit_bpb": 0.08905
+    },
+    "std_16k": {
+      "probe_case_lower_mid_bpb": 0.6114,
+      "probe_case_title_start_bpb": 2.08112,
+      "probe_case_after_colon_bpb": 1.56377,
+      "probe_case_in_parens_bpb": 2.16855,
+      "probe_case_mean_spread_bpb": 1.61703,
+      "probe_spelling_char_bpb": 2.53835,
+      "probe_code_edit_bpb": -0.00018
+    },
+    "fac_65k": {
+      "probe_case_lower_mid_bpb": 1.27454,
+      "probe_case_title_start_bpb": 2.10097,
+      "probe_case_after_colon_bpb": 2.31892,
+      "probe_case_in_parens_bpb": 2.12782,
+      "probe_case_mean_spread_bpb": 1.10108,
+      "probe_spelling_char_bpb": 3.06395,
+      "probe_code_edit_bpb": 0.05258
+    },
+    "fac_pruned_16k": {
+      "probe_case_lower_mid_bpb": 1.37572,
+      "probe_case_title_start_bpb": 2.07099,
+      "probe_case_after_colon_bpb": 2.40545,
+      "probe_case_in_parens_bpb": 2.18361,
+      "probe_case_mean_spread_bpb": 1.06152,
+      "probe_spelling_char_bpb": 2.83479,
+      "probe_code_edit_bpb": 0.01524
+    }
+  }
+}

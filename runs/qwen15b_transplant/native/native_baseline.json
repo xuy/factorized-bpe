@@ -1,0 +1,20 @@
+{
+  "mode": "native",
+  "model_id": "Qwen/Qwen2.5-1.5B",
+  "vocab_size": 151665,
+  "wall_sec": 20.1,
+  "bpb_english": 0.75292,
+  "tok_per_byte_english": 0.2137,
+  "bpb_code": 0.42752,
+  "tok_per_byte_code": 0.2754,
+  "bpb_multilingual": 0.76093,
+  "tok_per_byte_multilingual": 0.2479,
+  "bpb_overall": 0.63073,
+  "bpb_weighted": 0.67197,
+  "wk_mc_acc": 87.5,
+  "wk_mc_correct": 35,
+  "wk_mc_total": 40,
+  "wk_gold_bpb": 0.4187,
+  "wk_margin_bpb": 1.0579,
+  "case_spread_bpb": 1.6526
+}

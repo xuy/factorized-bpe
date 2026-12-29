@@ -1,0 +1,16 @@
+[project]
+name = "factorized-bpe-scaling"
+version = "0.1.0"
+description = "Controlled 4-arm scaling experiment comparing Standard BPE vs. Factorized BPE and surgical English pruning."
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "torch>=2.5.0",
+    "tokenizers>=0.20.0,<1.0.0",
+    "numpy>=1.26.0",
+    "datasets>=3.0.0",
+    "huggingface-hub>=0.25.0",
+    "matplotlib>=3.9.0",
+    "regex>=2024.9.11",
+    "transformers>=4.45.0,<5.0.0",
+    "accelerate>=0.34.0",
+]

@@ -1,0 +1,34 @@
+{
+  "arm": "fac_pruned_16k",
+  "model_preset": "50m",
+  "gpt_config": {
+    "vocab_size": 16384,
+    "n_layer": 12,
+    "n_head": 9,
+    "d_model": 576,
+    "seq_len": 1024,
+    "tie_embeddings": true,
+    "rope_theta": 10000.0
+  },
+  "param_counts": {
+    "n_total_params": 57227328,
+    "n_emb_params": 9437184,
+    "n_non_emb_params": 47790144
+  },
+  "device": "cuda",
+  "amp_dtype": "torch.bfloat16",
+  "tokens_per_step": 131072,
+  "bytes_per_token": 2.990620945808443,
+  "unique_train_bytes": 4082550580,
+  "unique_train_tokens": 1365118032,
+  "total_steps": 8929,
+  "planned_tokens": 1170341888,
+  "planned_bytes": 3500048964,
+  "planned_epochs": 0.857319191868971,
+  "flops_per_tok_non_emb": 371675520,
+  "flops_per_tok_total": 428298624,
+  "lr": 0.0008,
+  "lr_schedule": "wsd",
+  "seed": 1337,
+  "max_train_bytes": null
+}

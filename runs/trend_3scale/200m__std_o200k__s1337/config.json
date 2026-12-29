@@ -1,0 +1,29 @@
+{
+  "arm": "std_o200k",
+  "model": "200m",
+  "seed": 1337,
+  "lr": 0.00045,
+  "gpt_config": {
+    "vocab_size": 65536,
+    "n_layer": 18,
+    "n_head": 15,
+    "d_model": 960,
+    "seq_len": 1024,
+    "tie_embeddings": true,
+    "rope_theta": 10000.0
+  },
+  "param_counts": {
+    "n_total_params": 262015680,
+    "n_emb_params": 62914560,
+    "n_non_emb_params": 199101120
+  },
+  "tokens_per_step": 131072,
+  "bytes_per_token": 4.500365339114096,
+  "target_bytes": 4500000000,
+  "iso_flop_step": 7029,
+  "cooldown_steps": 600,
+  "iso_flop_final_step": 7629,
+  "iso_byte_final_step": 7629,
+  "flops_per_tok_non_emb": 1406943360,
+  "flops_per_tok_total": 1784430720
+}

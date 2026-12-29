@@ -1,0 +1,39 @@
+{
+  "preset": "pilot",
+  "train_docs": 720896,
+  "train_utf8_bytes": 4082550580,
+  "train_arms": {
+    "std_65k": {
+      "vocab_size": 65536,
+      "eot_id": 0,
+      "train_tokens": 908166641,
+      "train_bytes": 4082550580,
+      "bytes_per_token": 4.495376063917767,
+      "tokens_per_byte": 0.22245079961752734
+    },
+    "std_16k": {
+      "vocab_size": 16384,
+      "eot_id": 0,
+      "train_tokens": 1040486207,
+      "train_bytes": 4082550580,
+      "bytes_per_token": 3.9236950500007928,
+      "tokens_per_byte": 0.25486180430861927
+    },
+    "fac_65k": {
+      "vocab_size": 65536,
+      "eot_id": 0,
+      "train_tokens": 1008200069,
+      "train_bytes": 4082550580,
+      "bytes_per_token": 4.04934566613286,
+      "tokens_per_byte": 0.24695347901850123
+    },
+    "fac_pruned_16k": {
+      "vocab_size": 16384,
+      "eot_id": 0,
+      "train_tokens": 1365118032,
+      "train_bytes": 4082550580,
+      "bytes_per_token": 2.990620945808443,
+      "tokens_per_byte": 0.3343787187077545
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "phase": "iso_byte_final",
+  "step": 4414,
+  "tokens_seen": 578551808,
+  "bytes_seen": 2500525826,
+  "non_emb_flops": 3.6042004029977395e+17,
+  "total_flops": 5.3513683599989146e+17,
+  "wall_sec": 3721.09,
+  "train_loss_tok": 3.35503,
+  "bpb_english": 1.102291,
+  "bpb_code_snake": 1.159856,
+  "bpb_code_camel": 0.998416,
+  "bpb_multilingual": 1.178334,
+  "bpb_code": 1.079136,
+  "bpb_weighted": 1.100304,
+  "probe_prose_spread_bpb": 0.49603,
+  "probe_snake_bpb": 0.96129,
+  "probe_camel_bpb": 1.02605
+}

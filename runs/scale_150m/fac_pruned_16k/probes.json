@@ -1,0 +1,9 @@
+{
+  "probe_case_lower_mid_bpb": 1.31597,
+  "probe_case_title_start_bpb": 2.10017,
+  "probe_case_after_colon_bpb": 2.41887,
+  "probe_case_in_parens_bpb": 2.08115,
+  "probe_case_mean_spread_bpb": 1.11275,
+  "probe_spelling_char_bpb": 2.75452,
+  "probe_code_edit_bpb": 0.0262
+}

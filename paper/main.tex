@@ -1,0 +1,624 @@
+\pdfoutput=1
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{natbib}
+\usepackage{hyperref}
+\usepackage{caption}
+
+\definecolor{linkblue}{RGB}{24, 78, 148}
+\definecolor{boxbg}{RGB}{245, 248, 252}
+\definecolor{boxborder}{RGB}{190, 208, 230}
+\definecolor{tokbg}{RGB}{242, 243, 245}
+\definecolor{tokborder}{RGB}{155, 160, 170}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=linkblue,
+  citecolor=linkblue,
+  urlcolor=linkblue
+}
+
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+
+\newcommand{\tok}[1]{\texttt{#1}}
+\DeclareRobustCommand{\spchar}{\textvisiblespace}
+\DeclareRobustCommand{\tb}[1]{%
+  \tikz[baseline=(toknode.base)]{%
+    \node[shape=rectangle,rounded corners=2pt,draw=tokborder,fill=tokbg,%
+          inner xsep=2.2pt,inner ysep=1.0pt,line width=0.4pt,%
+          text height=1.45ex,text depth=0.3ex] (toknode) {\ttfamily\small #1};%
+  }%
+}
+\DeclareRobustCommand{\tbs}[1]{%
+  \tikz[baseline=(toknode.base)]{%
+    \node[shape=rectangle,rounded corners=1.8pt,draw=tokborder,fill=tokbg,%
+          inner xsep=1.8pt,inner ysep=0.8pt,line width=0.35pt,%
+          text height=1.35ex,text depth=0.25ex] (toknode) {\ttfamily\scriptsize #1};%
+  }\kern0.8pt%
+}
+\newcommand{\bpb}{\text{BPB}}
+
+% Intuitive human-readable tokenizer names (mapped to code IDs in Table 1)
+\newcommand{\gptfour}{\textsc{GPT-4 BPE}}
+\newcommand{\gptfouro}{\textsc{GPT-4o BPE}}
+\newcommand{\cleanstatic}{\textsc{Clean Static}}
+\newcommand{\dualmarker}{\textsc{Dual-Marker} \tok{<S>\dots<E>}}
+\newcommand{\singlemarker}{\textsc{Single-Marker} \tok{<W>}}
+\newcommand{\fullfac}{\textsc{Full Factorized}}
+
+\newcommand{\takeaway}[2]{%
+  \vspace{0.3em}
+  \noindent\fcolorbox{boxborder}{boxbg}{%
+    \parbox{\dimexpr\textwidth-2\fboxsep-2\fboxrule\relax}{%
+      \small\textbf{#1:} #2%
+    }%
+  }%
+  \vspace{0.3em}
+}
+
+\title{\textbf{Decomposing Factorized BPE: Single-Marker \texttt{<W>} Tokenization Across Scale and Code}}
+
+\author{
+  \textbf{Eric Xu}\\
+  ai.codes\\
+  \small\url{https://github.com/xuy/factorized-bpe}
+}
+\date{December 29, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Standard byte-level BPE tokenizers fragment words in two quiet ways: they glue punctuation onto adjacent code identifiers (\tb{user}, \tb{\_user}, \tb{.user}, \tb{(user}), and they duplicate natural-language vocabularies via leading spaces (\tb{apple} vs.\ \tb{\spchar apple}). Motivated by empirical token-counting behavior in frontier models such as Anthropic's Claude---and recent explicit-boundary studies that showed prose BPB gains from dual-sided word markers (\tb{<S>word<E>})---we decompose \emph{Factorized BPE}, a bundled design combining punctuation isolation, dual-sided free-space wrappers, and capitalization folding (\tb{<CAP>}). While prior work evaluated dual-sided markers on monolingual prose at a single scale, their behavior on source code, their separation from static punctuation hygiene, and their multi-scale scaling remain unexplored.
+
+Across 85+ controlled experiments from $25\text{M}$ to $200\text{M}$ parameters ($30.7\times$ compute) plus vocabulary-swap and boundary-intervention tests on pretrained Qwen models, we isolate each mechanism at matched vocabulary size ($V=65{,}536$) under unbiased compute- and byte-matched Bits-Per-Byte (BPB). We find that the components act in opposite directions on code: static punctuation splitting alone drives the coding gain, free-space wrappers drive prose gains, and capitalization folding adds no benefit at $V=65{,}536$. Crucially, dual-sided markers shatter \tok{camelCase} identifiers into four disjoint subword forms---creating a structural penalty that \emph{worsens monotonically} across $30.7\times$ compute until dual-marker BPE falls behind a simple static tokenizer overall. Removing the closing marker yields \textbf{\singlemarker}, a lossless free-space tokenizer decoded by a single Unicode boundary rule. \singlemarker{} resolves dual-marker suffix duplication, ranks first overall at every scale, eliminates roughly two-thirds of the \tok{camelCase} penalty, compresses better than both clean static and dual-marker BPE, and still cuts code loss by $4.3\%$ under a realistic $25\%$ code mix at equal training tokens---at the cost of $26\%$ more code tokens. Finally, transplanting new tokenizers onto frozen pretrained trunks recovers a surprising fraction of performance yet leaves a persistent gap (and re-splitting inputs on untouched weights hurts natural code continuation), indicating that tokenization conventions are not purely confined to the outer shell and are best chosen before pretraining.
+\end{abstract}
+
+% ============================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Most language-model tokenizers are designed to compress text into as few tokens as possible. Compression saves sequence length and inference cost, yet high compression does not automatically make text easier for a neural network to learn \citep{ali2024tokenizer,dagan2024tokenizer}. Standard GPT-style byte-level BPE tokenizers \citep{radford2019gpt2}---used in both GPT-4 (\tok{cl100k}) and GPT-4o (\tok{o200k})---achieve high compression via two habits that fracture a model's vocabulary:
+\begin{enumerate}
+  \item \textbf{Gluing punctuation to letters.} A word preceded by punctuation is merged with that punctuation into a brand-new token. In source code, the same variable \tok{user} receives unrelated token IDs in \tb{user}, \tb{\_user}, \tb{.user}, and \tb{(user}. The model must discover from scratch that all four refer to the same symbol.
+  \item \textbf{Duplicating words for leading spaces.} Attaching a leading space to the next word (\tb{\spchar apple}) saves a space token, but forces the vocabulary to store two copies of nearly every common word: one bare (\tb{apple}) and one space-prefixed (\tb{\spchar apple}). Nearly half ($49.7\%$) of our 65k GPT-4 vocabulary is spent on leading-space duplicates.
+\end{enumerate}
+
+Public empirical observations of frontier tokenizers---most notably token-counting behavior in Anthropic's Claude models---alongside recent work on explicit dual-sided boundary markers \citep{land2026boundary} and inline capitalization codes \citep{forsythe2023tokenmonster,semenov2025inca,makowski2026functionalizer} motivate a concrete alternative design that we call \textbf{Factorized BPE}. Without claiming to reconstruct any proprietary tokenizer's exact internals, this design family bundles three structural changes: (1)~forbidding punctuation and newlines from gluing onto letters, (2)~dropping single spaces between adjacent words while wrapping each word in explicit start/end markers (\tb{<S>apple<E>}) so \tb{apple} and \tb{\spchar apple} share one token, and (3)~folding TitleCase words into a capitalization tag plus lowercase (\tb{<CAP>}\tb{<S>apple<E>}).
+
+\paragraph{What prior work left open.}
+Recent studies already establish two pieces of this puzzle on natural-language prose: \citet{land2026boundary} show that dual-sided word boundary markers lower BPB on monolingual English and Russian at $298\text{M}$ scale (while noting that four-way subword duplication remains an unresolved limitation), and \citet{forsythe2023tokenmonster} finds inline capitalization coding (\tok{capcode}) roughly neutral at convergence on OpenWebText. Yet four critical questions remain unanswered:
+\begin{itemize}
+  \item \textbf{Code vs.\ prose attribution:} Neither \citet{land2026boundary} nor \citet{forsythe2023tokenmonster} evaluated source code or separated \emph{static} punctuation hygiene (which requires zero decoder changes) from stateful free-space markers. Which mechanism actually drives code gains?
+  \item \textbf{Hidden failure modes in \tok{camelCase} and scale behavior:} Does wrapping whole words in dual markers (\tb{<S>\dots<E>}) break compound identifiers in JavaScript, Java, and Go as models scale---and can we eliminate the closing marker altogether?
+  \item \textbf{Code exposure and equal token budgets:} How much of the coding gain survives realistic $25\%$ code mixtures and equal training-token budgets, and where inside code files do savings originate?
+  \item \textbf{Pretrained model transfer:} Can existing pretrained checkpoints benefit from new token boundaries, or are native tokenization conventions baked beyond the outer shell?
+\end{itemize}
+
+\paragraph{Headline answers and paper roadmap.}
+We answer these questions in a clean-room sequence of 85+ controlled experiments built entirely on public datasets. Rather than a single benchmark sweep, the paper follows a causal detective story:
+\begin{enumerate}
+  \item \textbf{Decompose the bundle (Section~\ref{sec:ablation}):} A $50\text{M}$-parameter ablation shows that punctuation hygiene and free-space unification are orthogonal: static punctuation splitting delivers the entire code win, free-space unification delivers the English and Multilingual win, and \tok{<CAP>} folding adds no BPB benefit at $V=65{,}536$.
+  \item \textbf{Diagnose \tok{camelCase} fragmentation and introduce \singlemarker{} (Sections~\ref{sec:design} and~\ref{sec:multiscale}):} Across $25\text{M}\to 85\text{M}\to 200\text{M}$ parameters ($30.7\times$ compute), we show that dual-marker \tok{<S>\dots<E>} suffers a \tok{camelCase} penalty that \emph{grows worse with scale}. Dropping the redundant \tok{<E>} marker yields \textbf{\singlemarker}, which wins overall at every scale, dominates on LAMBADA final-word BPB, and compresses better than both \cleanstatic{} and \dualmarker{}---while candidly noting that English/Multilingual margins over GPT-4 narrow gently with scale and $200\text{M}$ character/arithmetic probes remain mixed.
+  \item \textbf{Stress-test code exposure and equal token budgets (Section~\ref{sec:boundary}):} Discovering that our 3-scale training shard contained only $1.16\%$ realized code bytes, we run 30 follow-up scratch models comparing $1.25\%$ vs.\ $25\%$ code. Raising code share cuts static punctuation hygiene's gain by $69\%$, yet \singlemarker{} still beats \gptfour{} by $4.3\%$ on code at equal training tokens with neutral English---at a $+26\%$ code token-length cost.
+  \item \textbf{Test how deeply tokenization is baked into pretrained weights (Section~\ref{sec:pretrained}):} Vocabulary transplantation onto frozen Qwen2.5-1.5B recovers a surprising amount of performance with only $220\text{ MB}$ of adaptation yet leaves a clear gap to native, while direct prefix-splitting on Qwen3.5 (0.8B and 35B-A3B) helps synthetic lookup but hurts real code continuation---showing that native segmentation is not purely localized in the outer shell and is best decided before pretraining.
+\end{enumerate}
+
+% ============================================================================
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Subword BPE, pre-tokenization, and vocabulary scaling.}
+Modern LLM tokenizers descend from Byte-Pair Encoding \citep{sennrich2016bpe}, SentencePiece \citep{kudo2018sentencepiece}, and GPT-2's regex-guided byte-level BPE \citep{radford2019gpt2}. Controlled audits confirm that tokenizer design strongly affects both training cost and model quality, and that higher compression does not guarantee lower loss \citep{ali2024tokenizer,dagan2024tokenizer}. While \citet{tao2024vocab} study how optimal vocabulary size grows with model size, we hold $V=65{,}536$ fixed in our core studies to isolate \emph{token structure} from embedding capacity.
+
+\paragraph{Explicit boundary markers, inline casing, and cross-boundary merging.}
+Recent tokenization work moves along two contrasting directions around word boundaries. One line merges \emph{across} whitespace for stronger compression: SuperBPE \citep{liu2025superbpe} learns multi-word superwords, BoundlessBPE \citep{schmidt2025boundlessbpe} relaxes pre-tokenization boundaries, and CoBPE \citep{reif2026cobpe} composes surface modifiers in embedding space at $780\text{M}$--$1.3\text{B}$ scale. The opposite line enforces canonical word forms to stop vocabulary duplication: early work marked left/right whitespace \citep{schuster2012wordpiece} or separated spaces completely \citep{gowsmith2022spaces}; TokenMonster \citep{forsythe2023tokenmonster} benchmarked inline \tok{capcode} across 16 GPT-2 Small/Medium models on OpenWebText (finding \tok{capcode} slower to learn and roughly neutral at convergence); \citet{semenov2025inca} and \citet{makowski2026functionalizer} introduced lossless inline casing/diacritic prefix codes; and MorphPiece \citep{jabbar2024morphpiece} used morphological splits. Most closely related to our work, \citet{land2026boundary} introduced \emph{dual-sided} explicit boundary markers (\tb{|word|}) with case shift codes and showed BPB gains on monolingual English and Russian (and null results on Korean) at a single $298\text{M}$ scale, while explicitly flagging four-way subword duplication and multi-scale behavior as open limitations. Our work directly advances this line by: (i)~evaluating source code (\tok{snake\_case} vs.\ \tok{camelCase}) and isolating static punctuation hygiene from boundary markers; (ii)~showing that dual-sided markers suffer a widening \tok{camelCase} tax across $30.7\times$ compute; (iii)~introducing \textbf{\singlemarker{}} to eliminate closing-marker duplication with a one-line lossless decoder; (iv)~quantifying code-exposure attenuation ($1.25\%$ vs.\ $25\%$) and aligned byte-span savings; and (v)~probing pretrained Qwen models directly.
+
+\paragraph{Character understanding, byte-level models, and tokenizer transfer.}
+Orthographic benchmarks such as CUTE \citep{edman2024cute} show that subword models struggle with character-level structure, motivating byte-level patching architectures such as the Byte Latent Transformer \citep{pagnoni2024blt}. For adapting pretrained models to new vocabularies, \citet{dagan2024tokenizer} evaluate continual pretraining and \citet{minixhofer2024zett} predict transferred embeddings via hypernetworks (ZeTT). Finally, to avoid learning-rate cooldown bias when comparing tokenizers with different token lengths at matched compute, we build on Warmup-Stable-Decay (WSD) training \citep{hu2024minicpm} using an exact branch-and-cooldown protocol.
+
+% ============================================================================
+\section{Tokenizer Variants and Single-Marker \texorpdfstring{\texttt{<W>}}{<W>} BPE}
+\label{sec:design}
+
+Every tokenizer in our core studies is trained from scratch on the exact same $80\text{ MB}$ corpus slice to the exact same vocabulary size ($V=65{,}536$), with identical UTF-8 normalization (CRLF $\to$ LF, NFC) and $100.0\%$ verified round-trip losslessness on every validation window.
+
+\subsection{The Six Tokenizer Variants in Plain English}
+
+Rather than using opaque experiment labels, we refer to each tokenizer by the specific design change it tests. Table~\ref{tab:ladder} defines all six variants alongside their internal code identifiers, and Table~\ref{tab:running_example} illustrates how each variant splits the same short prose-and-code snippet.
+
+\begin{table}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llllll@{}}
+\toprule
+\textbf{Tokenizer Name} & \textbf{Code ID} & \textbf{Punctuation \& Newlines} & \textbf{Spaces Before Words} & \textbf{Case Folding} & \textbf{Decoder} \\
+\midrule
+\gptfour{} & \tok{std\_gpt4} & Glued (\tok{cl100k} regex) & Attached (\tok{" apple"}) & None & Standard static \\
+\gptfouro{} & \tok{std\_o200k} & Glued (\tok{o200k} regex) & Attached (\tok{" apple"}) & None & Standard static \\
+\cleanstatic{} & \tok{std\_clean} & \textbf{Isolated} + sym.\ ops & Attached (\tok{" apple"}) & None & \textbf{100\% static} \\
+\dualmarker{} & \tok{fac\_nocap} & Isolated (same) & \textbf{Elided} via \tok{<S>word<E>} & None & Stateful (\tok{<E><S>} $\to$ space) \\
+\singlemarker{} (\textbf{Ours}) & \tok{fac\_w\_only} & Isolated (same) & \textbf{Elided} via \tok{<W>word} & None & Stateful (1-line rule) \\
+\fullfac{} & \tok{fac\_full} & Isolated (same) & Elided via \tok{<S>word<E>} & \tok{<CAP>} tag & Stateful (\tok{<E><S>} + \tok{<CAP>}) \\
+\bottomrule
+\end{tabular}%
+}
+\caption{The six tokenizer variants compared at matched $V=65{,}536$. \gptfour{} and \gptfouro{} use the \tok{cl100k} and \tok{o200k} pre-tokenization patterns with locally fitted 65k vocabularies (not production OpenAI vocabularies). \fullfac{} is evaluated in the $50\text{M}$ ablation (Study~1) and dropped once \tok{<CAP>} shows zero BPB benefit.}
+\label{tab:ladder}
+\end{table}
+
+\begin{table}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Tokenizer} & \textbf{Prose: \tok{"Apple pie, apple."}} & \textbf{Code: \tok{get\_user(userProfile)}} \\
+\midrule
+\gptfour{} / \gptfouro{} & \tbs{Apple}\tbs{\spchar pie}\tbs{,}\tbs{\spchar apple}\tbs{.} & \tbs{get}\tbs{\_user}\tbs{(user}\tbs{Profile}\tbs{)} \\
+\cleanstatic{} & \tbs{Apple}\tbs{\spchar pie}\tbs{,}\tbs{\spchar apple}\tbs{.} & \tbs{get}\tbs{\_}\tbs{user}\tbs{(}\tbs{user}\tbs{Profile}\tbs{)} \\
+\dualmarker{} & \tbs{<S>Apple<E>}\tbs{<S>pie<E>}\tbs{,}\tbs{<S>apple<E>}\tbs{.} & \tbs{<S>get<E>}\tbs{\_}\tbs{<S>user<E>}\tbs{(}\tbs{<S>user}\tbs{Profile<E>}\tbs{)} \\
+\singlemarker{} (\textbf{Ours}) & \tbs{<W>Apple}\tbs{<W>pie}\tbs{,}\tbs{<W>apple}\tbs{.} & \tbs{<W>get}\tbs{\_}\tbs{<W>user}\tbs{(}\tbs{<W>user}\tbs{Profile}\tbs{)} \\
+\fullfac{} & \tbs{<CAP>}\tbs{<S>apple<E>}\tbs{<S>pie<E>}\tbs{,}\tbs{<S>apple<E>}\tbs{.} & \tbs{<S>get<E>}\tbs{\_}\tbs{<S>user<E>}\tbs{(}\tbs{<S>user}\tbs{<CAP>}\tbs{profile<E>}\tbs{)} \\
+\bottomrule
+\end{tabular}%
+}
+\caption{How each variant segments the exact same prose and code snippets (each grey box is one token; \tok{\spchar} denotes a leading space). Notice three effects immediately: (1)~\cleanstatic{} unifies \tbs{user} across \tbs{\_user} and \tbs{(user}; (2)~\dualmarker{} unifies \tbs{<S>apple<E>} without leading spaces but splits \tok{user} into \tbs{<S>user<E>} vs.\ \tbs{<S>user} and creates a separate \tbs{Profile<E>} token; (3)~\singlemarker{} keeps \tbs{<W>user} unified across both occurrences and leaves \tbs{Profile} cleanly unmarked.}
+\label{tab:running_example}
+\end{table}
+
+\subsection{Why Dual Markers Break \texorpdfstring{\texttt{camelCase}}{camelCase}---and How \texorpdfstring{\texttt{<W>}}{<W>} Fixes It}
+
+In English prose and \tok{snake\_case} code (\tok{user\_profile}), spaces or underscores separate words, so almost every word fits inside a single complete \tb{<S>word<E>} token. In \tok{camelCase} and \tok{PascalCase} code (JS/TS, Java, Go), compound identifiers contain no separator. Wrapping the whole identifier in dual markers forces BPE to split any reusable subword into \textbf{four unrelated tokens} depending on position (Table~\ref{tab:camel})---precisely the subword-duplication limitation noted by \citet{land2026boundary}.
+
+\begin{table}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Identifier / Phrase} & \cleanstatic{} & \dualmarker{} & \singlemarker{} (\textbf{Ours}) \\
+\midrule
+\tok{userProfile} & \tbs{user}\tbs{Profile} & \tbs{<S>user}\tbs{Profile<E>} & \tbs{<W>user}\tbs{Profile} \\
+\tok{ProfileManager} & \tbs{Profile}\tbs{Manager} & \tbs{<S>Profile}\tbs{Manager<E>} & \tbs{<W>Profile}\tbs{Manager} \\
+\tok{myProfilePage} & \tbs{my}\tbs{Profile}\tbs{Page} & \tbs{<S>my}\tbs{Profile}\tbs{Page<E>} & \tbs{<W>my}\tbs{Profile}\tbs{Page} \\
+\tok{" Profile"} & \tbs{\spchar Profile} & \tbs{<S>Profile<E>} & \tbs{<W>Profile} \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Position-dependent fragmentation of the stem \tok{Profile}. Dual markers create four disjoint token boxes (\tbs{<S>Profile<E>}, \tbs{<S>Profile}, \tbs{Profile<E>}, \tbs{Profile}); dropping \tok{<E>} cuts this in half and keeps every non-initial subword cleanly unmarked (\tbs{Profile}).}
+\label{tab:camel}
+\end{table}
+
+In our trained 65k \dualmarker{} vocabulary, \textbf{38.3\% of all slots} ($25{,}073$ tokens: $13{,}750$ \tb{<S>prefix} and $11{,}323$ \tb{suffix<E>}) are consumed by half-wrapped boundary fragments, leaving \textbf{3.6$\times$ fewer} reusable internal subwords than \cleanstatic{} ($9{,}825$ vs.\ $35{,}422$).
+
+\paragraph{Our fix: \singlemarker{}.}
+Why was \tok{<E>} (or a closing \tok{|} in \citealp{land2026boundary}) ever included? Only so the decoder knows when one word ended and another began, allowing stateless string replacement at \tb{<E>}\tb{<S>}. Yet \emph{the end of a word is already observable from the decoded text itself}. Let $\mathcal{W}$ be the set of wrapped Unicode letters (letters and combining marks treated as word characters). During encoding, we prefix every maximal letter run $w \in \mathcal{W}^+$ with a single start marker \tok{<W>} and drop any single ASCII space strictly between two letter runs (\tok{"apple banana"} $\to$ \tb{<W>apple}\tb{<W>banana}; \tok{"(apple)"} $\to$ \tb{(}\tb{<W>apple}\tb{)}).
+
+\takeaway{One-Line Exact Decoder for \singlemarker{}}{Track only the last decoded Unicode character $c_{\text{prev}}$. Whenever a \tok{<W>} marker arrives, emit a single space \tok{" "} before the new word \emph{if and only if} $c_{\text{prev}} \in \mathcal{W}$.}
+
+Because two maximal letter runs can never sit directly adjacent in raw text without a separator between them, a \tok{<W>} immediately following a letter in $\mathcal{W}$ unambiguously indicates an elided space. Multi-byte UTF-8 letters split across fallback bytes always finish before the next \tok{<W>} begins, guaranteeing $100\%$ exact UTF-8 round-trip losslessness across all scripts, combining marks, and emoji. Standalone words remain completely unified (\tb{<W>apple} everywhere), every non-initial \tok{camelCase} subword stays unmarked (\tb{Profile}), and thousands of reclaimed \tb{suffix<E>} vocabulary slots return to real words and subwords---making \singlemarker{} \emph{more compact} than both \cleanstatic{} and \dualmarker{}.
+
+% ============================================================================
+\section{Experimental Setup and Fairness Controls}
+\label{sec:method}
+
+Comparing tokenizers fairly is notoriously tricky because a tokenizer with more tokens per byte runs more Transformer FLOPs per byte and hits learning-rate decay at a different compute step. We eliminate four common confounders:
+\begin{enumerate}
+  \item \textbf{Identical model and vocabulary size:} Every primary arm uses exact $V=65{,}536$, tied embeddings, and identical Transformer trunks (RoPE, RMSNorm, SwiGLU, FlashAttention, \tok{bf16}, context $1{,}024$, batch $131{,}072$ tokens).
+  \item \textbf{Lossless Bits-Per-Byte (BPB) over identical UTF-8 text:} Because per-token perplexity cannot be compared across vocabularies, all evaluation uses exact BPB over strictly disjoint $1.8$--$2.0\text{ KB}$ UTF-8 windows with BOS prepended so $100\%$ of bytes (including byte~0) are scored identically.
+  \item \textbf{Exact Branch-and-Cooldown (zero cooldown bias):} Under standard schedules, comparing a longer-sequence and shorter-sequence tokenizer at matched FLOPs compares one model still on its high-LR plateau against another already cooled down. Instead, when each arm hits the exact same Iso-FLOP step $S_{\text{flop}}$ (identical tokens and FLOPs), we snapshot weights and optimizer state to CPU RAM, run an identical linear LR cooldown to record \textbf{Iso-FLOP BPB}, then restore $S_{\text{flop}}$ and finish training to exact \tok{target\_bytes} plus an identical cooldown for \textbf{Iso-Byte BPB}.
+  \item \textbf{Clean code filtering and upfront exposure disclosure:} In our multi-scale trend suite, we remove firmware hex dumps and minified single-line files and evaluate \tok{snake\_case} (Python/Rust/C++) and \tok{camelCase} (JS/TS/Java/Go) separately. Importantly, the $5.45\text{ GB}$ training shard targeted $70\%$ English, $25\%$ code, and $5\%$ multilingual text, but single-shard GitHub supply ran out early---leaving \textbf{81.92\% English, 1.16\% code, and 16.92\% multilingual bytes} in the packed shard (while keeping $70/25/5$ evaluation weights). Section~\ref{sec:boundary} directly measures how much changes at a true $25\%$ code mix.
+\end{enumerate}
+
+% ============================================================================
+\section{Causal Decomposition and Scaling Across \texorpdfstring{$30.7\times$}{30.7x} Compute}
+\label{sec:trend}
+
+\subsection{Study 1: Which Piece of Factorized BPE Actually Helps? ($50\text{M}$ Ablation)}
+\label{sec:ablation}
+
+\paragraph{Setup.}
+To isolate each change one step at a time, we trained 12 models at $47.8\text{M}$ non-embedding parameters ($85.5\text{M}$ total, $2.0\text{ GB}$ fresh bytes): four incremental arms (\gptfour{} $\to$ \cleanstatic{} $\to$ \dualmarker{} $\to$ \fullfac{}) across two seeds at $\text{lr}=8\times 10^{-4}$, plus four learning-rate checks ($6\times 10^{-4}$ and $1.2\times 10^{-3}$).
+
+\takeaway{Main Result (Study 1)}{The three components do completely different jobs. Static punctuation hygiene (\cleanstatic{}) delivers \emph{all} of the coding gain ($-0.052$ Iso-FLOP BPB); adding \dualmarker{} delivers \emph{all} of the English ($-0.012$) and Multilingual ($-0.018$) gain while giving back $62\%$ of the code gain ($+0.032$); and \tok{<CAP>} folding hurts every domain slightly ($+0.001$ to $+0.010$).}
+
+\begin{table}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Incremental Step Added ($50\text{M}$, $n=2$ seeds)} & \textbf{Iso-FLOP All} & \textbf{Eng} & \textbf{Code} & \textbf{Multi} & \textbf{Iso-Byte All} & \textbf{Iso-Byte Code} \\
+\midrule
+1.\ Punctuation hygiene (\cleanstatic{} $-$ \gptfour{}) & \textbf{$-$0.0125} & $+$0.0008 & \textbf{$-$0.0522} & $-$0.0002 & \textbf{$-$0.0167} & \textbf{$-$0.0610} \\
+2.\ Free spaces (\dualmarker{} $-$ \cleanstatic{}) & $-$0.0011 & \textbf{$-$0.0118} & $+$0.0323 & \textbf{$-$0.0175} & $-$0.0002 & $+$0.0385 \\
+3.\ Capitalization tag (\fullfac{} $-$ \dualmarker{}) & $+$0.0033 & $+$0.0009 & $+$0.0100 & $+$0.0025 & $+$0.0020 & $+$0.0061 \\
+\midrule
+\textbf{Net bundle (\fullfac{} $-$ \gptfour{})} & \textbf{$-$0.0104} & \textbf{$-$0.0102} & $-$0.0099 & \textbf{$-$0.0152} & \textbf{$-$0.0149} & $-$0.0164 \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Incremental causal attribution at $50\text{M}$ ($\text{lr}=8\times 10^{-4}$, Exact Post-Cooldown $\Delta\bpb$; negative is better). Full Iso-FLOP weighted means: \gptfour{} $1.2091\pm 0.0044$, \cleanstatic{} $1.1965\pm 0.0017$, \dualmarker{} $1.1954\pm 0.0076$, \fullfac{} $1.1987\pm 0.0051$. Across all three learning rates, \fullfac{} beat \gptfour{} by $-0.005$ to $-0.010$ Iso-FLOP.}
+\label{tab:ablation}
+\end{table}
+
+Table~\ref{tab:ablation} makes the trade-off unmistakable. At $V=65{,}536$, a vocabulary already holds common TitleCase prose words, so \tok{<CAP>} only disrupts \tok{PascalCase} types (\tok{String}, \tok{HashMap}) without helping English. We therefore drop \tok{<CAP>} in all subsequent experiments and focus on fixing \dualmarker{}'s code regression.
+
+\subsection{Study 2: Scaling Across \texorpdfstring{$25\text{M}\to 85\text{M}\to 200\text{M}$}{25M -> 85M -> 200M} ($30.7\times$ Compute)}
+\label{sec:multiscale}
+
+\paragraph{Setup.}
+Does \dualmarker{}'s code regression vanish as models get larger, or is it a permanent \tok{camelCase} bottleneck that \singlemarker{} fixes? And does OpenAI's newer \gptfouro{} regex already solve the problem? We trained 25 models across five arms (\gptfour{}, \gptfouro{}, \cleanstatic{}, \dualmarker{}, \singlemarker{}) spanning three model sizes: $25\text{M}$ ($1.0\text{ GB}$, 2 seeds), $85\text{M}$ ($2.5\text{ GB}$, 2 seeds, $7.6\times$ compute), and $200\text{M}$ non-embedding / $262\text{M}$ total ($4.5\text{ GB}$, $1.0\text{B}$ Iso-FLOP tokens, $30.7\times$ compute).
+
+\takeaway{Main Result (Study 2)}{Across $30.7\times$ compute, \textbf{\singlemarker{} ranks first overall at every scale} on both Iso-FLOP and Iso-Byte, beating both \gptfour{} and \gptfouro{} ($-0.031$ to $-0.045$ BPB) while compressing better than both \cleanstatic{} and \dualmarker{}. Meanwhile, \dualmarker{}'s \tok{camelCase} penalty \emph{widens monotonically with scale} ($+0.045 \to +0.063 \to +0.075$ BPB vs.\ \cleanstatic{}), pushing it behind \cleanstatic{} overall by $200\text{M}$.}
+
+\begin{table}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Tokenizer ($V=65{,}536$)} & \textbf{Eng tok/B} & \textbf{\tok{snake\_case}} & \textbf{\tok{camelCase}} & \textbf{Multi tok/B} & \textbf{Train B/tok} & \textbf{Rel.\ Tokens} \\
+\midrule
+\gptfour{} (\tok{cl100k}) & 0.2146 & 0.2698 & 0.2527 & 0.2537 & 4.4591 & $1.000\times$ \\
+\gptfouro{} (\tok{o200k}) & \textbf{0.2141} & 0.2698 & 0.2551 & \textbf{0.2530} & \textbf{4.5004} & \textbf{0.991$\times$} \\
+\cleanstatic{} & 0.2215 & 0.3411 & \textbf{0.3186} & 0.2589 & 4.3220 & $1.032\times$ \\
+\dualmarker{} & 0.2228 & 0.3459 & 0.3263 & 0.2670 & 4.2758 & $1.043\times$ \\
+\singlemarker{} (\textbf{Ours}) & 0.2206 & \textbf{0.3400} & 0.3189 & 0.2569 & 4.3468 & $1.026\times$ \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Held-out fertility (tokens/byte; lower is shorter) and corpus compression ($5.45\text{ GB}$). \singlemarker{} compresses better than both \cleanstatic{} and \dualmarker{} overall, while punctuation isolation increases pure-code token count by $\sim 26\%$.}
+\label{tab:fertility}
+\end{table}
+
+\begin{table}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llccccc@{}}
+\toprule
+\textbf{Scale \& Axis} & \textbf{Tokenizer} & \textbf{Weighted} & \textbf{English} & \textbf{\tok{snake\_case}} & \textbf{\tok{camelCase}} & \textbf{Multilingual} \\
+\midrule
+\multirow{5}{*}{\shortstack[l]{\textbf{25M / 1.0 GB}\\Iso-FLOP ($n=2$)}}
+ & \gptfour{} & $1.2843 \pm 0.0003$ & $1.2236 \pm 0.0002$ & $1.5252 \pm 0.0002$ & $1.3544 \pm 0.0037$ & $1.3573 \pm 0.0003$ \\
+ & \gptfouro{} & $1.2815 \pm 0.0018$ & $1.2219 \pm 0.0000$ & $1.5285 \pm 0.0147$ & $1.3400 \pm 0.0012$ & $1.3525 \pm 0.0025$ \\
+ & \cleanstatic{} & $1.2568 \pm 0.0042$ & $1.2295 \pm 0.0035$ & $1.3924 \pm 0.0018$ & $\mathbf{1.2314 \pm 0.0117}$ & $1.3637 \pm 0.0018$ \\
+ & \dualmarker{} & $1.2493 \pm 0.0020$ & $1.2131 \pm 0.0006$ & $1.3902 \pm 0.0072$ & $1.2764 \pm 0.0071$ & $\mathbf{1.3360 \pm 0.0036}$ \\
+ & \textbf{\singlemarker} & $\mathbf{1.2427 \pm 0.0021}$ & $\mathbf{1.2116 \pm 0.0012}$ & $\mathbf{1.3724 \pm 0.0053}$ & $1.2460 \pm 0.0140$ & $1.3450 \pm 0.0038$ \\
+\midrule
+\multirow{5}{*}{\shortstack[l]{\textbf{85M / 2.5 GB}\\Iso-FLOP ($n=2$)}}
+ & \gptfour{} & $1.1329 \pm 0.0002$ & $1.1037 \pm 0.0011$ & $1.2842 \pm 0.0015$ & $1.1261 \pm 0.0038$ & $1.1811 \pm 0.0012$ \\
+ & \gptfouro{} & $1.1299 \pm 0.0007$ & $1.1022 \pm 0.0006$ & $1.2919 \pm 0.0015$ & $1.1032 \pm 0.0038$ & $1.1797 \pm 0.0008$ \\
+ & \cleanstatic{} & $1.1041 \pm 0.0008$ & $1.1054 \pm 0.0008$ & $1.1626 \pm 0.0012$ & $\mathbf{1.0069 \pm 0.0031}$ & $1.1832 \pm 0.0009$ \\
+ & \dualmarker{} & $1.1045 \pm 0.0015$ & $1.0953 \pm 0.0016$ & $1.1646 \pm 0.0011$ & $1.0695 \pm 0.0034$ & $\mathbf{1.1691 \pm 0.0010}$ \\
+ & \textbf{\singlemarker} & $\mathbf{1.0968 \pm 0.0013}$ & $\mathbf{1.0944 \pm 0.0001}$ & $\mathbf{1.1509 \pm 0.0066}$ & $1.0262 \pm 0.0041$ & $1.1726 \pm 0.0016$ \\
+\midrule
+\multirow{5}{*}{\shortstack[l]{\textbf{200M / 4.5 GB}\\Iso-FLOP ($n=1$)}}
+ & \gptfour{} & $1.0504$ & $1.0357$ & $1.1652$ & $1.0067$ & $1.0792$ \\
+ & \gptfouro{} & $1.0482$ & $1.0352$ & $1.1673$ & $0.9896$ & $1.0786$ \\
+ & \cleanstatic{} & $1.0265$ & $1.0403$ & $1.0519$ & $\mathbf{0.8983}$ & $1.0895$ \\
+ & \dualmarker{} & $1.0316$ & $1.0340$ & $1.0583$ & $0.9732$ & $1.0766$ \\
+ & \textbf{\singlemarker} & $\mathbf{1.0198}$ & $\mathbf{1.0305}$ & $\mathbf{1.0356}$ & $0.9221$ & $\mathbf{1.0763}$ \\
+\midrule
+\multirow{5}{*}{\shortstack[l]{\textbf{200M / 4.5 GB}\\Iso-Byte ($n=1$)}}
+ & \gptfour{} & $1.0500$ & $1.0352$ & $1.1653$ & $1.0065$ & $1.0785$ \\
+ & \gptfouro{} & $1.0482$ & $1.0352$ & $1.1673$ & $0.9896$ & $1.0786$ \\
+ & \cleanstatic{} & $1.0239$ & $1.0381$ & $1.0472$ & $\mathbf{0.8970}$ & $1.0842$ \\
+ & \dualmarker{} & $1.0273$ & $1.0308$ & $1.0552$ & $0.9632$ & $\mathbf{1.0693}$ \\
+ & \textbf{\singlemarker} & $\mathbf{1.0171}$ & $\mathbf{1.0284}$ & $\mathbf{1.0290}$ & $0.9200$ & $1.0722$ \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Study~2 Exact Post-Cooldown BPB across $25\text{M}\to 85\text{M}\to 200\text{M}$ ($30.7\times$ compute, 25 runs; lower is better). Iso-Byte rankings at $25\text{M}$ and $85\text{M}$ match Iso-FLOP (\singlemarker{} $\#1$ at $1.2394$ and $1.0940$). Note: this shard contained $1.16\%$ realized code bytes; Section~\ref{sec:boundary} tests $25\%$ code.}
+\label{tab:trend}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/trend_curves.pdf}
+  \caption{How each tokenizer scales relative to \gptfour{} across $30.7\times$ compute ($25\text{M}\to 85\text{M}\to 200\text{M}$, Iso-FLOP, lower is better). Error bars show $\pm 1\sigma$ across 2 seeds at $25\text{M}$ and $85\text{M}$. Three clear stories jump out: (1)~\dualmarker{}'s \tok{camelCase} gap vs.\ \cleanstatic{} \emph{widens} with scale; (2)~\singlemarker{} leads overall and on \tok{snake\_case} across all three scales; and (3)~\singlemarker{}'s English and Multilingual edge over \gptfour{} gently narrows with scale.}
+  \label{fig:trend}
+\end{figure}
+
+Tables~\ref{tab:fertility}--\ref{tab:trend} and Figure~\ref{fig:trend} highlight four clear findings---and one important caveat on scaling slopes:
+\begin{itemize}
+  \item \textbf{\gptfouro{} behaves almost identically to \gptfour{}:} Upgrading the pre-tokenizer from \tok{cl100k} to \tok{o200k} improves weighted BPB by only $0.002$--$0.003$ across all three scales, leaving the punctuation-gluing and leading-space artifacts intact.
+  \item \textbf{Dual markers get \emph{worse} on \tok{camelCase} as models grow:} Relative to \cleanstatic{}, \dualmarker{}'s \tok{camelCase} penalty grows monotonically from $+0.0450$ ($25\text{M}$) $\to$ $+0.0626$ ($85\text{M}$) $\to$ $+0.0749$ ($200\text{M}$ Iso-FLOP). That confirms it is a structural vocabulary bottleneck, not small-model noise.
+  \item \textbf{\singlemarker{} fixes the bottleneck and wins everywhere that matters:} It beats every other arm on weighted BPB, English, and \tok{snake\_case} code at all three scales, cuts \dualmarker{}'s \tok{camelCase} tax by $\sim 68\%$ ($+0.0749 \to +0.0238$ at $200\text{M}$), and uses fewer tokens than both \cleanstatic{} and \dualmarker{}.
+  \item \textbf{Caveat---prose margins over \gptfour{} narrow gently with compute:} While \singlemarker{} maintains a steady lead over \cleanstatic{} on English ($-0.011 \to -0.010$) and Multilingual ($-0.011 \to -0.013$), its lead over \gptfour{} narrows across $30.7\times$ compute on English ($-0.0120 \to -0.0093 \to -0.0052$) and Multilingual ($-0.0123 \to -0.0085 \to -0.0029$). We therefore do not claim that natural-language gains stay flat at $1\text{B}+$ scale.
+\end{itemize}
+
+\subsection{Downstream Benchmarks and Speed--Quality Trade-Off at \texorpdfstring{$200\text{M}$}{200M}}
+\label{sec:downstream}
+
+\paragraph{Setup.}
+We evaluated all five $200\text{M}$ Iso-Byte checkpoints on tokenizer-invariant tasks: byte-normalized multiple-choice accuracy (ARC-Easy, HellaSwag, OpenBookQA, $n=500$ each), exact final-word LAMBADA BPB ($n=400$), and small diagnostic probes for character access (CUTE, $n=80$; \citealp{edman2024cute}), identifier completion ($n=40$ each), and 3-digit arithmetic ($n=60$).
+
+\takeaway{Main Result (200M Downstream \& Pareto)}{\singlemarker{} delivers a clear win on LAMBADA final-word BPB ($1.0371$ vs.\ $1.1213$ \gptfour{} and $1.0680$ \gptfouro{}) and strictly Pareto-dominates both \cleanstatic{} and \dualmarker{} in UTF-8 bytes/token (Figure~\ref{fig:pareto}). However, multiple-choice tasks at $200\text{M}$ sit within small-model noise, and \singlemarker{} scored lowest on CUTE character access and 3-digit arithmetic.}
+
+\begin{table}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+\textbf{200M Tokenizer} & \textbf{ARC-E $\uparrow$} & \textbf{HSwag $\uparrow$} & \textbf{OBQA $\uparrow$} & \textbf{LAMBADA BPB $\downarrow$} & \textbf{CUTE $\uparrow$} & \textbf{ID-Snk $\uparrow$} & \textbf{ID-Cam $\uparrow$} & \textbf{Arith-3d $\uparrow$} \\
+\midrule
+\gptfour{} & 45.0\% & 37.4\% & 28.8\% & 1.1213 & \textbf{50.0\%} & 100.0\% & 97.5\% & 26.7\% \\
+\gptfouro{} & 47.0\% & 37.2\% & 27.6\% & 1.0680 & 45.0\% & 97.5\% & 100.0\% & 26.7\% \\
+\cleanstatic{} & 48.0\% & 36.8\% & 28.6\% & 1.0690 & 42.5\% & 100.0\% & 100.0\% & \textbf{30.0\%} \\
+\dualmarker{} & \textbf{48.4\%} & 37.4\% & \textbf{30.0\%} & 1.0411 & 42.5\% & 100.0\% & 100.0\% & 23.3\% \\
+\singlemarker{} & 47.2\% & \textbf{37.8\%} & 29.4\% & \textbf{1.0371} & 41.2\% & 100.0\% & 100.0\% & 20.0\% \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Tokenizer-invariant downstream evaluations at $200\text{M}$ ($1.0\text{B}$ tokens, single seed). Free-space tokenizers strongly improve continuous LAMBADA final-word BPB, whereas MC benchmarks sit near small-model noise and character/arithmetic probes show regressions.}
+\label{tab:downstream}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/pareto_latency.pdf}
+  \caption{Quality vs.\ decode efficiency (UTF-8 bytes per token) at $200\text{M}$. Because all five arms share identical $200\text{M}$ / $V=65{,}536$ forward-pass FLOPs per token, bytes/token determines exact relative wall-clock UTF-8 speed on identical hardware (avoiding cross-GPU skew between our H100~NVL and H100~SXM5 pods). \singlemarker{} strictly Pareto-dominates both \cleanstatic{} and \dualmarker{} on English, and strictly dominates \dualmarker{} on code.}
+  \label{fig:pareto}
+\end{figure}
+
+Why did LAMBADA improve so sharply while CUTE and arithmetic dipped? LAMBADA scores the exact final word across varied syntactic contexts, directly rewarding unified bare/space-preceded word embeddings. By contrast, multiple-choice tasks at $200\text{M}$ / $1\text{B}$ tokens sit near small-model variance ($1$--$3$ pp on $n=500$), and the CUTE ($41.2\%$ vs.\ $50.0\%$) and 3-digit arithmetic ($20.0\%$ vs.\ $26.7\%$) drops---though small-sample ($n=80, 60$)---suggest that prefixing words with \tok{<W>} can slightly shift orthographic and digit-boundary cues at this scale.
+
+% ============================================================================
+\section{Does the Coding Gain Survive \texorpdfstring{$25\%$}{25\%} Code Exposure and Equal Tokens?}
+\label{sec:boundary}
+
+\paragraph{The critical check.}
+In Study~2, \cleanstatic{} and \singlemarker{} improved code BPB by $0.11$--$0.13$---but that training shard only contained $1.16\%$ code bytes. A rare code identifier seen only a handful of times benefits enormously from sharing one token across \tb{\_user}, \tb{.user}, and \tb{(user}. Does that advantage vanish once code makes up a realistic $25\%$ of training, and what happens when every tokenizer gets the \emph{exact same number of training tokens}?
+
+\subsection{Exposure Attenuation and Equal-Token Control (30 Scratch Runs)}
+
+\paragraph{Setup.}
+We trained 30 fresh scratch models ($25.7\text{M}$ non-emb / $59.3\text{M}$ total, 3 seeds, $320\text{ MB}$ normalized bytes per mixture) on repository-disjoint FineWeb-Edu and GitHub Code 2025 shards, first comparing $1.25\%$ vs.\ $25\%$ code at fixed bytes, then training at an exact equal token budget ($70.64\text{M}$ target tokens per run) on the $25\%$ code mix. Confidence intervals use $5{,}000$ paired repository bootstrap draws.
+
+\takeaway{Main Result (Exposure \& Equal Tokens)}{Exposure explains most of the raw gap: raising code share from $1.25\%$ to $25\%$ cuts \cleanstatic{}'s code win by \textbf{69\%} ($-0.178 \to -0.055$ BPB). Yet at $25\%$ code and \textbf{equal training tokens}, \singlemarker{} still lowers code loss by \textbf{4.3\%} ($-0.0483$ BPB) with virtually zero English penalty---whereas \cleanstatic{} gives up $+0.022$ BPB on English. The price is \textbf{+26.2\% more code tokens} ($\sim 21\%$ less code per fixed context window).}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/comparison.png}
+  \caption{Summary of the exposure and pretrained-model follow-up. \textbf{Panel A:} Code BPB saved vs.\ \gptfour{} drops sharply from $1.25\%$ to $25\%$ code, yet \singlemarker{} still wins at equal training tokens ($n=3$ seeds). \textbf{Panel B:} On untouched Qwen3.5 (0.8B and 35B-A3B), splitting prefixes boosts artificial changed-prefix lookup. \textbf{Panel C:} On real 512-file code continuations, both split schemes \emph{hurt} prediction.}
+  \label{fig:boundary}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llccccc@{}}
+\toprule
+\textbf{Code Share} & \textbf{Tokenizer} & \textbf{Train Tok (M)} & \textbf{\tok{snake\_case}} & \textbf{\tok{camelCase}} & \textbf{Code Mean} & \textbf{English} \\
+\midrule
+\multirow{4}{*}{$1.25\%$}
+ & \gptfour{} & 67.14 & 1.9488 & 1.8033 & 1.8760 & 1.3367 \\
+ & \gptfouro{} & 67.03 & 1.9370 & 1.8046 & 1.8708 & 1.3360 \\
+ & \cleanstatic{} & 69.63 & 1.7726 & 1.6228 & 1.6977 & 1.3402 \\
+ & \textbf{\singlemarker} & 69.23 & 1.7410 & 1.6139 & \textbf{1.6775} & \textbf{1.3196} \\
+\midrule
+\multirow{4}{*}{$25\%$}
+ & \gptfour{} & 70.64 & 1.1954 & 1.0451 & 1.1202 & 1.3660 \\
+ & \gptfouro{} & 70.65 & 1.1997 & 1.0520 & 1.1258 & 1.3693 \\
+ & \cleanstatic{} & 77.95 & 1.1398 & 0.9905 & 1.0651 & 1.3687 \\
+ & \textbf{\singlemarker} & 77.63 & 1.1222 & 0.9785 & \textbf{1.0503} & \textbf{1.3515} \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Fixed-byte exposure comparison ($320\text{ MB}$/run, $n=3$ seeds). Raising code share from $1.25\%$ to $25\%$ reduces \cleanstatic{}'s code advantage over \gptfour{} by $69\%$ (paired attenuation $+0.1233$ [$0.1180, 0.1286$]), while \singlemarker{} stays first on both code and English.}
+\label{tab:exposure}
+\end{table}
+
+\begin{table}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{25\% Mix (Equal 70.64M Tokens)} & \textbf{Code BPB by Seed} & \textbf{Code Mean} & \textbf{English} & \textbf{$\Delta$Code vs.\ \gptfour{} [95\% CI]} \\
+\midrule
+\gptfour{} & 1.1197, 1.1215, 1.1194 & 1.1202 & \textbf{1.3660} & --- \\
+\cleanstatic{} & 1.0835, 1.0944, 1.0991 & 1.0923 & 1.3878 & $-0.0279$ [$-0.0307, -0.0251$] \\
+\textbf{\singlemarker} & 1.0765, 1.0708, 1.0685 & \textbf{1.0719} & 1.3664 & \textbf{$-$0.0483 [$-$0.0514, $-$0.0453]} \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Equal training-token comparison at $25\%$ code ($70.64\text{M}$ targets/run, $n=3$ seeds). \singlemarker{} cuts code BPB by $4.3\%$ with neutral English ($+0.0004$), beating \cleanstatic{} by $-0.0204$ on code and $-0.0214$ on English.}
+\label{tab:fixedtok}
+\end{table}
+
+Two practical nuances emerge from Tables~\ref{tab:exposure}--\ref{tab:fixedtok}. First, on a $75/25$ English/code byte mix at equal tokens, \singlemarker{} beats \gptfour{} in every seed ($1.2927$ vs.\ $1.3046$, a $0.9\%$ edge), whereas \cleanstatic{} ($1.3139$) needs $\sim 44\%$ code traffic just to break even on its English loss. Second, holding \emph{total} tokens fixed on a $25\%$-by-bytes stream still allocates $33.74\%$ of training targets to code for \singlemarker{} vs.\ $29.18\%$ for \gptfour{} ($+15.7\%$ more code updates) because code uses $+26.2\%$ more tokens ($541{,}902$ vs.\ $429{,}412$ on the same $1.65\text{ MB}$ code validation set); matching code-token share directly is an important next check.
+
+\subsection{Where Inside Code Files Do the Savings Actually Come From?}
+
+\paragraph{Setup.}
+To test whether reused identifiers with changed prefixes (\tok{.user} $\to$ \tok{\_user}) explain the whole coding win, we aligned identical byte spans at joint token boundaries and split held-out code into four buckets: \emph{First} mention of a $\ge 3$-letter word, \emph{Same}-prefix repeat, \emph{Changed}-prefix repeat, and \emph{Other} (punctuation, operators, whitespace, numbers).
+
+\begin{table}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Byte-Span Class} & \textbf{Byte Share} & \textbf{\cleanstatic{} $-$ \gptfour{} (1.25\%)} & \textbf{\cleanstatic{} $-$ \gptfour{} (25\%)} & \textbf{\singlemarker{} $-$ \cleanstatic{} (25\%)} \\
+\midrule
+First mention & 39.8\% & $-0.111$ & $-0.033$ & $-0.013$ \\
+Same prefix & 28.4\% & $-0.103$ & $-0.014$ & $-0.013$ \\
+\textbf{Changed prefix} & 6.6\% & \textbf{$-$0.286} & \textbf{$-$0.158} & \textbf{$-$0.077} \\
+Other spans & 25.1\% & $-0.343$ & $-0.110$ & $-0.004$ \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Per-span BPB breakdown on held-out code. Changed-prefix repeats have the steepest per-byte gain, yet explain only $11\%$--$19\%$ of \cleanstatic{}'s total savings because they represent only $6.6\%$ of bytes; \emph{Other} spans (whitespace, operators, numbers, newlines) supply roughly half.}
+\label{tab:spans}
+\end{table}
+
+Table~\ref{tab:spans} corrects an overly simple story: changed-prefix repeats indeed benefit most per byte (final-letter token match rate jumps from $32.6\%$ \gptfour{} to $72.4\%$ \cleanstatic{} and $100\%$ \singlemarker{}), yet they account for only \textbf{11\%--19\%} of \cleanstatic{}'s pooled gain, while cleaner whitespace, operators, numbers, and newlines (\emph{Other}) drive roughly half. By contrast, \singlemarker{}'s extra gain \emph{over} \cleanstatic{} sits almost purely on letter-bearing spans ($-0.077$ on changed prefixes vs.\ $-0.004$ on \emph{Other}).
+
+% ============================================================================
+\section{How Deeply Is Tokenization Baked Into Pretrained Models?}
+\label{sec:pretrained}
+
+\takeaway{Main Result (Pretrained Adaptation vs.\ Native Representation)}{Pretrained models exhibit a striking middle ground. Swapping a new vocabulary onto a $79$--$86\%$ frozen Qwen2.5-1.5B trunk recovers a surprisingly large share of performance with just $220\text{ MB}$ of adaptation (and unfreezing outer layers disproportionately helps factorized BPE), yet recovery remains incomplete. Likewise, re-splitting prefixes on untouched Qwen3.5 (0.8B and 35B-A3B) helps synthetic lookup but degrades natural code continuation, and short fine-tuning only closes half the penalty. Together, these results suggest that native tokenization conventions are not purely confined to the embeddings and outer shell, making tokenizer choice primarily a pretraining decision.}
+
+\subsection{Direct Prefix-Split Tests on Qwen3.5-0.8B and 35B-A3B}
+
+\paragraph{Setup.}
+Without changing weights or vocabularies, we fed released Qwen3.5-0.8B and Qwen3.5-35B-A3B alternate sequences of \emph{existing native token IDs} that decode to identical text: \emph{Native}, \emph{Prefix split} (separating space/dot/underscore from the word), and \emph{Internal split} (splitting inside the word to match token count). We tested both synthetic 8-key lookup tables (\tok{key.user = D}, query \tok{key\_user =}; 192 tables) and natural code continuations (scoring the next 8 native tokens across 512 real code files after splitting just two repeated words).
+
+\begin{table}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llccccc@{}}
+\toprule
+ & & \multicolumn{3}{c}{\textbf{Synthetic 8-Key Lookup (192 tables)}} & \multicolumn{2}{c}{\textbf{Natural Code (512 files)}} \\
+\cmidrule(lr){3-5} \cmidrule(lr){6-7}
+\textbf{Model} & \textbf{Input Encoding} & \textbf{Same Acc.} & \textbf{Changed Acc.} & \textbf{Changed Bits $\downarrow$} & \textbf{Next-8 Bits/Tok $\downarrow$} & \textbf{$\Delta$ vs.\ Native [95\% CI]} \\
+\midrule
+\multirow{3}{*}{Qwen3.5-0.8B}
+ & Native & 96.5\% & 73.4\% & 1.728 & \textbf{1.9190} & --- \\
+ & Prefix split & 99.3\% & 92.9\% & 1.346 & 2.0038 & $+0.0848$ [$0.0609, 0.1117$] \\
+ & Internal split & 99.5\% & \textbf{97.9\%} & \textbf{0.975} & 2.1688 & $+0.2498$ \\
+\midrule
+\multirow{3}{*}{Qwen3.5-35B-A3B}
+ & Native & 99.7\% & 95.1\% & 0.878 & \textbf{1.2388} & --- \\
+ & Prefix split & 99.8\% & 98.3\% & 0.821 & 1.2629 & $+0.0242$ [$0.0138, 0.0351$] \\
+ & Internal split & 99.8\% & \textbf{98.4\%} & \textbf{0.783} & 1.3196 & $+0.0808$ \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Direct input-split interventions on untouched Qwen3.5 checkpoints. Splitting boosts artificial changed-prefix lookup but \emph{reverses and hurts} natural 8-token code prediction on both 0.8B and 35B-A3B.}
+\label{tab:qwen35}
+\end{table}
+
+Table~\ref{tab:qwen35} and Figure~\ref{fig:boundary}B--C expose a sharp contrast between synthetic probes and real code:
+\begin{itemize}
+  \item \textbf{Synthetic retrieval improves---partly via suffix cues:} Prefix splitting lifts 0.8B changed-prefix accuracy from $73.4\%$ to $92.9\%$ (changed-vs.-same interaction $-0.212$ bits [$-0.266, -0.160$]; on 35B, accuracy rises $95.1\% \to 98.3\%$ while the probability interaction is inconclusive at $-0.020$ [$-0.060, +0.022$]). Tellingly, \emph{internal} splitting beat whole-word splitting ($97.9\%$ on 0.8B); a follow-up varying distractor suffix uniqueness at equal length raised 0.8B accuracy from $83.3\%$ to $94.3\%$ ($+9.4$ pp [$6.4, 12.5$]), showing distinctive suffix cues account for much of the small-model lookup gain.
+  \item \textbf{Real code prediction gets worse:} On 512 natural code files, prefix splitting \emph{degraded} loss by $+0.0848$ bits/token on 0.8B and $+0.0242$ on 35B-A3B (internal split was worse still: $+0.2498$ and $+0.0808$).
+  \item \textbf{Short fine-tuning cuts familiarity cost in half, but still trails native:} Updating all $752\text{M}$ parameters of two copies of Qwen3.5-0.8B over $4{,}096$ repository examples (64 steps) cut the split penalty by $0.0327$ bits/token [$0.0217, 0.0446$] on $512$ fresh repos ($0.0290$ on $510$ original repos), proving prior exposure matters. Even so, split fine-tuning still trailed native fine-tuning ($+0.0236$ fresh; $+0.0361$ original), and both short fine-tunes degraded below the untouched checkpoint ($2.22$--$2.25$ vs.\ $2.07$).
+\end{itemize}
+
+\subsection{Frozen-Trunk Vocabulary Transplantation on Qwen2.5-1.5B}
+
+\paragraph{Setup.}
+To test full vocabulary swaps on a 28-layer Qwen2.5-1.5B ($151{,}665$-token native BPE), we replaced its tokenizer and embeddings with static 65k BPE (\tok{std\_65k}) or factorized 65k/16k BPE (\tok{fac\_65k}, \tok{fac\_pruned\_16k}) and adapted on $220\text{ MB}$ ($\sim 54\text{M}$ tokens) while freezing $100\%$ (\tok{emb\_only}), $86\%$ (\tok{shell\_2\_2}: Layers 0--1 and 26--27 unfrozen), or $79\%$ (\tok{shell\_4\_2}: Layers 0--3 and 26--27 unfrozen) of layers.
+
+\begin{table}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+\textbf{Qwen2.5-1.5B Run} & \textbf{Vocab} & \textbf{Frozen} & \textbf{Final BPB} & \textbf{Eng} & \textbf{Code} & \textbf{WK MC (40)} & \textbf{Case Spread} \\
+\midrule
+Native Qwen2.5-1.5B & 151,665 & baseline & 0.6720 & 0.7529 & 0.4275 & \textbf{87.5\%} & 1.653 \\
+\tok{std\_65k | emb\_only} & 65,536 & 100\% & 0.7349 & 0.8119 & 0.4696 & 80.0\% & 2.266 \\
+\tok{std\_65k | shell\_2\_2} & 65,536 & 86\% & 0.7383 & 0.8174 & 0.4715 & 77.5\% & 2.203 \\
+\tok{std\_65k | shell\_4\_2} & 65,536 & 79\% & \textbf{0.7263} & 0.8085 & 0.4517 & 85.0\% & 1.773 \\
+\tok{fac\_65k | emb\_only} & 65,536 & 100\% & 0.7720 & 0.8460 & 0.5089 & 82.5\% & 1.782 \\
+\tok{fac\_65k | shell\_2\_2} & 65,536 & 86\% & 0.7449 & 0.8242 & 0.4737 & 82.5\% & 1.544 \\
+\tok{fac\_65k | shell\_4\_2} & 65,536 & 79\% & 0.7440 & 0.8242 & 0.4704 & \textbf{87.5\%} & \textbf{0.851} \\
+\tok{fac\_pruned\_16k | shell\_2\_2} & 16,384 & 86\% & 0.7859 & 0.8719 & 0.4970 & \textbf{87.5\%} & 2.423 \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Frozen-trunk shell transplantation on Qwen2.5-1.5B ($220\text{ MB}$ adaptation). Unfreezing outer layers (0--1 and 26--27 jointly) helps factorized adaptation ($0.7720 \to 0.7449$) more than static ($0.7349 \to 0.7383$), and \tok{fac\_65k | shell\_4\_2} halves cross-case BPB spread ($1.653 \to 0.851$). Because early and late layers were unfrozen together, these runs do not isolate which specific layer drove recovery, and all $220\text{ MB}$ transplants remain behind the native checkpoint ($0.6720$).}
+\label{tab:transplant}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\textwidth]{figures/transplant_curves.png}
+  \caption{Qwen2.5-1.5B frozen-trunk transplantation recovery curves over $220\text{ MB}$ adaptation across English, Python code, and Multilingual domains.}
+  \label{fig:transplant}
+\end{figure}
+\clearpage
+
+% ============================================================================
+\section{Additional Regimes: \texorpdfstring{$156\text{M}$}{156M} Scaling, Data Walls, and Surgical \texorpdfstring{$16\text{k}$}{16k} Pruning}
+\label{sec:pruning}
+
+In a complementary 11-run H100 series ($47.8\text{M}$ Fresh $3.5\text{ GB}$, $47.8\text{M}$ Data-Wall $400\text{ MB}\times 6$ epochs, and $156\text{M}$ Fresh $3.0\text{ GB}$ on English, Python, and 8-script Multilingual), we tested bundled Factorized BPE (\tok{fac\_65k}) and \emph{surgical English-only pruning} (\tok{fac\_pruned\_16k}, shrinking $65{,}536 \to 16{,}384$ while protecting $100\%$ of non-ASCII, digits, punctuation, and code keywords):
+\begin{itemize}
+  \item \textbf{Data repetition amplifies factorization:} \tok{fac\_65k} beat \tok{std\_65k} at $156\text{M}$ Fresh ($0.9564$ vs.\ $0.9691$, $-0.0127$ Iso-Byte; $-0.0042$ WSD-plateau Iso-FLOP) and widened its advantage by $+34\%$ under 6-epoch repetition ($1.0477$ vs.\ $1.0657$, $-0.0181$ Iso-Byte; $-0.0226$ Iso-FLOP).
+  \item \textbf{Surgical pruning trades compute for smaller embeddings:} \tok{fac\_pruned\_16k} paid a persistent Iso-FLOP compute tax ($+0.036$--$0.050$ BPB vs.\ \tok{fac\_65k}) due to $1.45\times$ longer English sequences, refuting claims of raw FLOP savings. Yet its Iso-Byte gap shrank $60\%$ from $50\text{M}\to 156\text{M}$, flipping to beat \tok{std\_65k} ($-0.0052$ Data-Wall; $-0.0027$ at $156\text{M}$ Fresh) with $44\text{M}$ fewer embedding parameters, while naive \tok{std\_16k} was strictly dominated everywhere.
+\end{itemize}
+
+% ============================================================================
+\section{Practical Decision Guide, Limitations, and Conclusion}
+\label{sec:conclusion}
+
+\subsection{What Should Practitioners Do?}
+\begin{itemize}
+  \item \textbf{If you are training a new model from scratch and can include a 1-line streaming decoder:} Choose \textbf{\singlemarker{}} over both \cleanstatic{} and \dualmarker{}. It strictly dominates both on overall BPB, English, \tok{snake\_case} code, LAMBADA BPB, and UTF-8 bytes/token, while still requiring teams to price its $+26\%$ code sequence-length overhead ($\sim 21\%$ fewer code bytes per fixed context window).
+  \item \textbf{If you are training from scratch and cannot touch the decoder:} \cleanstatic{} is a zero-friction static upgrade for code-heavy models, though it slightly hurts English at equal tokens and lengthens code by $+26\%$.
+  \item \textbf{If you are adapting an existing pretrained checkpoint:} While outer-shell transplantation recovers a surprising share of capability under a swapped vocabulary, neither inference-time re-splitting nor short light adaptation closes the gap to native tokenization on real code---so retaining the native tokenizer remains the safer default unless budgeting for deeper continual pretraining.
+\end{itemize}
+
+\subsection{Key Limitations and Highest-Value Next Steps}
+\begin{enumerate}
+  \item \textbf{Matched code-token share:} In our $25\%$-code equal-token study ($70.64\text{M}$ targets), \singlemarker{}'s higher code fertility allocated $33.74\%$ of training targets to code vs.\ $29.18\%$ for \gptfour{}. Matching code-token share directly and evaluating executable code generation (unseen-identifier reproduction and unit-test pass rates at fixed byte context) is the highest-leverage next test.
+  \item \textbf{Scale beyond $200\text{M}$:} Because \singlemarker{}'s English and Multilingual edges over \gptfour{} narrow gently from $25\text{M}\to 200\text{M}$, testing whether its coding and overall advantages persist at $1\text{B}$--$7\text{B}$ parameters and $100\text{B}+$ tokens remains open.
+  \item \textbf{Shrinking the $+26\%$ code token tax:} Selective punctuation isolation (splitting only dots and underscores while keeping common punctuation runs merged) could potentially preserve most of \singlemarker{}'s coding win at $<10\%$ extra code tokens.
+  \item \textbf{Where tokenization lives inside pretrained trunks:} Our Qwen2.5-1.5B transplant showed substantial---but incomplete---recovery when unfreezing the outer shell ($0$--$3$ and $26$--$27$), without separating early vs.\ late layers or probing deeper interior layers. Mapping how much of a model's tokenization bias resides in the outer shell versus middle trunk layers (and how much continual pretraining closes the remaining gap) is a natural next step.
+\end{enumerate}
+
+\subsection{Conclusion}
+Factorized BPE is not a single monolithic effect. Separating its components shows that punctuation hygiene drives coding gains (strongly amplified under low code exposure, shrinking $69\%$ at $25\%$ code), free-space unification drives prose gains, and \tok{<CAP>} adds nothing at $V=65{,}536$. Dual-marker \tok{<S>\dots<E>} introduces a structural \tok{camelCase} fragmentation penalty that worsens monotonically across $30.7\times$ compute until it loses overall to a static tokenizer. Replacing dual markers with \textbf{\singlemarker{}} fixes suffix fragmentation with a 1-line lossless Unicode decoder, ranks first overall across $25\text{M}$, $85\text{M}$, and $200\text{M}$, strictly Pareto-dominates both \cleanstatic{} and \dualmarker{} in bytes/token, and retains a $4.3\%$ code BPB win at $25\%$ code and equal training tokens.
+
+% ============================================================================
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+% ============================================================================
+\clearpage
+\appendix
+\section{Architecture, Hyperparameters, and Compute Ledger}
+\label{app:ledger}
+
+Table~\ref{tab:ledger} summarizes every experimental study in this paper. All from-scratch models use AdamW ($\beta_1=0.9, \beta_2=0.95$, weight decay $0.1$ on 2D weights, gradient clip $1.0$), \tok{bf16} mixed precision with \tok{torch.compile}, and RAM-resident \tok{uint16} shards sustaining $98$--$100\%$ H100/4090 GPU utilization.
+
+\begin{table}[h]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+\textbf{Study} & \textbf{Model Config} & \textbf{Non-Emb / Total} & \textbf{Vocab} & \textbf{Data / Run} & \textbf{Batch} & \textbf{Peak LR \& Schedule} & \textbf{Runs} \\
+\midrule
+Study 1 (50M Ablation) & 12L, $d=576$, 9H & 47.8M / 85.5M & 65,536 & 2.0 GB & 131k & $8\times 10^{-4}$ (+ $6\text{e-}4, 1.2\text{e-}3$), Branch-WSD & 12 \\
+Study 2 (25M Trend) & 8L, $d=512$, 8H & 25.2M / 58.8M & 65,536 & 1.0 GB & 131k & $1.0\times 10^{-3}$, Branch-WSD (200 cool) & 10 \\
+Study 2 (85M Trend) & 12L, $d=768$, 12H & 85.0M / 135.3M & 65,536 & 2.5 GB & 131k & $7.0\times 10^{-4}$, Branch-WSD (400 cool) & 10 \\
+Study 2 (200M Trend) & 18L, $d=960$, 15H & 199.1M / 262.0M & 65,536 & 4.5 GB & 131k & $4.5\times 10^{-4}$, Branch-WSD (600 cool) + DS & 5 \\
+Study 2b (Boundary) & 8L, $d=512$, 8H & 25.7M / 59.3M & 65,536 & 320 MB & 65.5k & $1.0\times 10^{-3}$, 3 seeds (1.25\% vs 25\% / eq-tok) & 30 \\
+Study 2b (Qwen3.5) & Qwen3.5-0.8B / 35B-A3B & 0.8B / 35B & Native & 512 files / 4k FT & 64 ex & BF16 eval + 64-step AdamW ($1\text{e-}5$) FT & 2 FT + evals \\
+Study 3 (Transplant) & Qwen2.5-1.5B (28L) & 1.54B (79--100\% frz) & 65k / 16k & 220 MB & 65.5k & $\text{lr}_{\text{emb}}=1\text{e-}3$, $\text{lr}_{\text{shell}}=2\text{e-}4$, cosine & 7 + Native \\
+Study 4 (50M / 156M) & 12L $d=576$ / 16L $d=896$ & 47.8M / 156.0M & 65k / 16k & 3.5 / 2.4 / 3.0 GB & 131k & $6\text{e-}4$ / $4\text{e-}4$, WSD (10\% cool) & 11 \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Complete architecture, hyperparameter, and run ledger across all studies (85+ training runs plus pretrained interventions).}
+\label{tab:ledger}
+\end{table}
+
+\section{Open-Source Reproduction Map}
+\label{app:repro}
+
+{\sloppy
+All code, tokenizer definitions, dataset preparation pipelines, per-example evaluations, and archived JSON summaries for all 85+ runs are publicly available at \url{https://github.com/xuy/factorized-bpe}, built exclusively from public HuggingFace corpora (\tok{HuggingFaceFW/fineweb-edu}, \tok{nick007x/github-code-2025}, \tok{wikimedia/wikipedia}):
+\begin{itemize}
+  \item \textbf{5-Arm, 3-Scale Trend \& Downstream Suite:} \tok{scale\_trend\_tokenizers.py}, \tok{prepare\_trend\_data.py}, \tok{train\_trend.py}, \tok{eval\_downstream.py}, \tok{analyze\_trend.py}, with full 25-run logs in \tok{runs/trend\_3scale/}.
+  \item \textbf{Code-Exposure, Equal-Token, Span \& Qwen3.5 Suite:} scripts and per-example results under \tok{boundary/} (\tok{prepare.py}, \tok{fit.py}, \tok{spans.py}, \tok{recall.py}, \tok{natural.py}, \tok{adapt.py}, \tok{REPRODUCE.md}, \tok{summary.json}, \tok{results/}).
+  \item \textbf{50M Incremental Ablation \& Qwen2.5-1.5B Transplant:} \tok{ablation\_tokenizers.py}, \tok{train\_ablation.py}, \tok{shell\_transplant.py}, with run artifacts under \tok{runs/ablation\_50m/} and \tok{runs/qwen15b\_transplant/}.
+  \item \textbf{Master Results Index:} \tok{results/README.md}.
+\end{itemize}
+}
+
+\end{document}

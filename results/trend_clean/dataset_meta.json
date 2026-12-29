@@ -1,0 +1,215 @@
+{
+  "preset": "full",
+  "train_docs": 1051048,
+  "train_utf8_bytes": 5452599007,
+  "train_domain_bytes": {
+    "english": 4466786243,
+    "code_snake": 37495078,
+    "code_camel": 25601943,
+    "multilingual": 922715743
+  },
+  "code_snake_doc_counts": {
+    "c_cpp": 1632,
+    "python": 3437,
+    "rust": 765
+  },
+  "code_camel_doc_counts": {
+    "go": 660,
+    "java": 881,
+    "js_ts": 3791
+  },
+  "val_fertility": {
+    "std_gpt4": {
+      "english": {
+        "tokens": 360099,
+        "bytes": 1678328,
+        "tokens_per_byte": 0.21455817933085786,
+        "bytes_per_token": 4.660740518579613,
+        "max_window_tokens": 683
+      },
+      "code_snake": {
+        "tokens": 226764,
+        "bytes": 840347,
+        "tokens_per_byte": 0.26984567089547534,
+        "bytes_per_token": 3.7058219117673,
+        "max_window_tokens": 970
+      },
+      "code_camel": {
+        "tokens": 212227,
+        "bytes": 839963,
+        "tokens_per_byte": 0.2526623196497941,
+        "bytes_per_token": 3.957851734227973,
+        "max_window_tokens": 883
+      },
+      "multilingual": {
+        "tokens": 106589,
+        "bytes": 420200,
+        "tokens_per_byte": 0.2536625416468348,
+        "bytes_per_token": 3.9422454474664366,
+        "max_window_tokens": 634
+      }
+    },
+    "std_clean": {
+      "english": {
+        "tokens": 371795,
+        "bytes": 1678328,
+        "tokens_per_byte": 0.2215270197482256,
+        "bytes_per_token": 4.514122029613093,
+        "max_window_tokens": 694
+      },
+      "code_snake": {
+        "tokens": 286601,
+        "bytes": 840347,
+        "tokens_per_byte": 0.34105078021341184,
+        "bytes_per_token": 2.9321146820841517,
+        "max_window_tokens": 1169
+      },
+      "code_camel": {
+        "tokens": 267620,
+        "bytes": 839963,
+        "tokens_per_byte": 0.3186092720750795,
+        "bytes_per_token": 3.138640609819894,
+        "max_window_tokens": 1027
+      },
+      "multilingual": {
+        "tokens": 108781,
+        "bytes": 420200,
+        "tokens_per_byte": 0.2588791051880057,
+        "bytes_per_token": 3.8628069240032725,
+        "max_window_tokens": 643
+      }
+    },
+    "fac_nocap": {
+      "english": {
+        "tokens": 374003,
+        "bytes": 1678328,
+        "tokens_per_byte": 0.2228426147928176,
+        "bytes_per_token": 4.487472025625463,
+        "max_window_tokens": 708
+      },
+      "code_snake": {
+        "tokens": 290715,
+        "bytes": 840347,
+        "tokens_per_byte": 0.3459463769133465,
+        "bytes_per_token": 2.8906213989646217,
+        "max_window_tokens": 1172
+      },
+      "code_camel": {
+        "tokens": 274066,
+        "bytes": 839963,
+        "tokens_per_byte": 0.3262834196268169,
+        "bytes_per_token": 3.064820152809907,
+        "max_window_tokens": 1062
+      },
+      "multilingual": {
+        "tokens": 112211,
+        "bytes": 420200,
+        "tokens_per_byte": 0.26704188481675395,
+        "bytes_per_token": 3.7447309087344376,
+        "max_window_tokens": 677
+      }
+    },
+    "fac_w_only": {
+      "english": {
+        "tokens": 370198,
+        "bytes": 1678328,
+        "tokens_per_byte": 0.22057547749903475,
+        "bytes_per_token": 4.533595535362157,
+        "max_window_tokens": 690
+      },
+      "code_snake": {
+        "tokens": 285698,
+        "bytes": 840347,
+        "tokens_per_byte": 0.3399762241074223,
+        "bytes_per_token": 2.9413821587830506,
+        "max_window_tokens": 1160
+      },
+      "code_camel": {
+        "tokens": 267901,
+        "bytes": 839963,
+        "tokens_per_byte": 0.3189438106202297,
+        "bytes_per_token": 3.135348505604682,
+        "max_window_tokens": 1039
+      },
+      "multilingual": {
+        "tokens": 107953,
+        "bytes": 420200,
+        "tokens_per_byte": 0.2569086149452642,
+        "bytes_per_token": 3.892434670643706,
+        "max_window_tokens": 635
+      }
+    },
+    "std_o200k": {
+      "english": {
+        "tokens": 359288,
+        "bytes": 1678328,
+        "tokens_per_byte": 0.21407496031764947,
+        "bytes_per_token": 4.671260938300193,
+        "max_window_tokens": 681
+      },
+      "code_snake": {
+        "tokens": 226764,
+        "bytes": 840347,
+        "tokens_per_byte": 0.26984567089547534,
+        "bytes_per_token": 3.7058219117673,
+        "max_window_tokens": 970
+      },
+      "code_camel": {
+        "tokens": 214250,
+        "bytes": 839963,
+        "tokens_per_byte": 0.2550707590691495,
+        "bytes_per_token": 3.920480746791132,
+        "max_window_tokens": 872
+      },
+      "multilingual": {
+        "tokens": 106301,
+        "bytes": 420200,
+        "tokens_per_byte": 0.252977153736316,
+        "bytes_per_token": 3.9529261248718264,
+        "max_window_tokens": 632
+      }
+    }
+  },
+  "train_arms": {
+    "std_gpt4": {
+      "vocab_size": 65536,
+      "eot_id": 0,
+      "train_tokens": 1222816183,
+      "train_bytes": 5452599007,
+      "bytes_per_token": 4.459050413957435,
+      "tokens_per_byte": 0.22426299484523968
+    },
+    "std_clean": {
+      "vocab_size": 65536,
+      "eot_id": 0,
+      "train_tokens": 1261579057,
+      "train_bytes": 5452599007,
+      "bytes_per_token": 4.322043059248407,
+      "tokens_per_byte": 0.23137205860551924
+    },
+    "fac_nocap": {
+      "vocab_size": 65536,
+      "eot_id": 0,
+      "train_tokens": 1275234443,
+      "train_bytes": 5452599007,
+      "bytes_per_token": 4.27576202707693,
+      "tokens_per_byte": 0.23387643972404076
+    },
+    "fac_w_only": {
+      "vocab_size": 65536,
+      "eot_id": 0,
+      "train_tokens": 1254395599,
+      "train_bytes": 5452599007,
+      "bytes_per_token": 4.346793795630974,
+      "tokens_per_byte": 0.23005462117966452
+    },
+    "std_o200k": {
+      "vocab_size": 65536,
+      "eot_id": 0,
+      "train_tokens": 1211590303,
+      "train_bytes": 5452599007,
+      "bytes_per_token": 4.500365339114096,
+      "tokens_per_byte": 0.2222041822490908
+    }
+  }
+}

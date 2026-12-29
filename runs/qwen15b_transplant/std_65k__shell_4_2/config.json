@@ -1,0 +1,36 @@
+{
+  "model_id": "Qwen/Qwen2.5-1.5B",
+  "arm": "std_65k",
+  "shell": "shell_4_2",
+  "init_stats": {
+    "new_vocab": 65536,
+    "tied_embeddings": true,
+    "exact_1tok_copies": 49312,
+    "fallback_rows": 495,
+    "mean_emb_norm": 1.0158
+  },
+  "freeze_stats": {
+    "n_layers_total": 28,
+    "n_layers_unfrozen": 6,
+    "unfrozen_layer_indices": [
+      0,
+      1,
+      2,
+      3,
+      26,
+      27
+    ],
+    "frozen_layer_pct": 78.57,
+    "total_params": 1411003904,
+    "trainable_params": 381451776,
+    "trainable_param_pct": 27.03
+  },
+  "seq_len": 1024,
+  "tokens_per_step": 65536,
+  "bytes_per_token": 4.544686510987012,
+  "total_steps": 739,
+  "planned_tokens": 48431104,
+  "planned_bytes": 220104185,
+  "lr_emb": 0.0005,
+  "lr_shell": 0.0002
+}

@@ -1,0 +1,28 @@
+{
+  "arm": "fac_full",
+  "model": "50m",
+  "seed": 1337,
+  "lr": 0.0012,
+  "gpt_config": {
+    "vocab_size": 65536,
+    "n_layer": 12,
+    "n_head": 9,
+    "d_model": 576,
+    "seq_len": 1024,
+    "tie_embeddings": true,
+    "rope_theta": 10000.0
+  },
+  "param_counts": {
+    "n_total_params": 85538880,
+    "n_emb_params": 37748736,
+    "n_non_emb_params": 47790144
+  },
+  "tokens_per_step": 131072,
+  "bytes_per_token": 4.254680907753415,
+  "iso_flop_step": 3068,
+  "cooldown_steps": 350,
+  "iso_flop_final_step": 3418,
+  "iso_byte_final_step": 3587,
+  "flops_per_tok_non_emb": 371675520,
+  "flops_per_tok_total": 598167936
+}

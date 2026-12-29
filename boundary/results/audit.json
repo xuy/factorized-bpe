@@ -1,0 +1,32 @@
+{
+  "original_train_exact_overlaps": [
+    170,
+    440
+  ],
+  "train": {
+    "groups": {
+      "camel": 1995,
+      "snake": 2101
+    },
+    "native_input_tokens": 372400,
+    "sha256": "00ce24f4a80753c2feb984f14678b0dbbc4266a38abe5cb53a1dbebdf7475488",
+    "repositories": 2053
+  },
+  "fresh": {
+    "groups": {
+      "snake": 282,
+      "camel": 230
+    },
+    "native_input_tokens": 46845,
+    "sha256": "bf1f04f040680e4e12b9c426da249cf505a7964d27f3081d186ff766eda1fdd7",
+    "repositories": 512
+  },
+  "original": {
+    "groups": {
+      "camel": 232,
+      "snake": 280
+    },
+    "native_input_tokens": 45802,
+    "sha256": "b8c7ec87b4d28fcbd8c0016ef3e0c620a567c1d0744eca95d8aaf9800ef5f2c0"
+  }
+}

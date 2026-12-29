@@ -1,0 +1,152 @@
+\begin{thebibliography}{20}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Ali et~al.(2024)Ali, Fromm, Thellmann, Rutmann, L{\"u}bbering,
+  Leveling, Klug, Ebert, Doll, Buschhoff, Jain, Weber, Jurkschat, Abdelwahab,
+  John, Ortiz~Suarez, Ostendorff, Weinbach, Sifa, Kesselheim, and
+  Flores-Herr]{ali2024tokenizer}
+Mehdi Ali, Michael Fromm, Klaudia Thellmann, Richard Rutmann, Max
+  L{\"u}bbering, Johannes Leveling, Katrin Klug, Jan Ebert, Niclas Doll,
+  Jasper~Schulze Buschhoff, Charvi Jain, Alexander~Arno Weber, Lena Jurkschat,
+  Hammam Abdelwahab, Chelsea John, Pedro Ortiz~Suarez, Malte Ostendorff, Samuel
+  Weinbach, Rafet Sifa, Stefan Kesselheim, and Nicolas Flores-Herr.
+\newblock Tokenizer choice for {LLM} training: Negligible or crucial?
+\newblock In \emph{Findings of the Association for Computational Linguistics:
+  NAACL 2024}, pages 3907--3924, 2024.
+
+\bibitem[Dagan et~al.(2024)Dagan, Synnaeve, and
+  Rozi{\`e}re]{dagan2024tokenizer}
+Gautier Dagan, Gabriel Synnaeve, and Baptiste Rozi{\`e}re.
+\newblock Getting the most out of your tokenizer for pre-training and domain
+  adaptation.
+\newblock \emph{arXiv preprint arXiv:2402.01035}, 2024.
+
+\bibitem[Edman et~al.(2024)Edman, Schmid, and Fraser]{edman2024cute}
+Lukas Edman, Helmut Schmid, and Alexander Fraser.
+\newblock {CUTE}: Measuring {LLMs}' understanding of their tokens.
+\newblock In \emph{Proceedings of the 2024 Conference on Empirical Methods in
+  Natural Language Processing (EMNLP)}, pages 3017--3026, 2024.
+
+\bibitem[Forsythe(2023)]{forsythe2023tokenmonster}
+Alasdair Forsythe.
+\newblock {TokenMonster}: Ungreedy subword tokenizer and vocabulary trainer.
+\newblock \url{https://github.com/alasdairforsythe/tokenmonster}, 2023.
+
+\bibitem[Gow-Smith et~al.(2022)Gow-Smith, Tayyar~Madabushi, Scarton, and
+  Villavicencio]{gowsmith2022spaces}
+Edward Gow-Smith, Harish Tayyar~Madabushi, Carolina Scarton, and Aline
+  Villavicencio.
+\newblock Improving tokenisation by alternative treatment of spaces.
+\newblock In \emph{Proceedings of the 2022 Conference on Empirical Methods in
+  Natural Language Processing (EMNLP)}, pages 11430--11443, 2022.
+
+\bibitem[Hu et~al.(2024)Hu, Tu, Han, He, Cui, Long, Zheng, Fang, Huang, Zhao,
+  Zhang, Thai, Zhang, Wang, Yao, Zhao, Zhou, Cai, Zhai, Ding, Jia, Zeng, Li,
+  Liu, and Sun]{hu2024minicpm}
+Shengding Hu, Yuge Tu, Xu~Han, Chaoqun He, Ganqu Cui, Xiang Long, Zhi Zheng,
+  Yewei Fang, Yuxiang Huang, Weilin Zhao, Xinrong Zhang, Zheng~Leng Thai,
+  Kaihuo Zhang, Chongyi Wang, Yuan Yao, Chenyang Zhao, Jie Zhou, Jie Cai,
+  Zhongwu Zhai, Ning Ding, Chao Jia, Guoyang Zeng, Dahai Li, Zhiyuan Liu, and
+  Maosong Sun.
+\newblock {MiniCPM}: Unveiling the potential of small language models with
+  scalable training strategies.
+\newblock \emph{arXiv preprint arXiv:2404.06395}, 2024.
+
+\bibitem[Jabbar(2024)]{jabbar2024morphpiece}
+Haris Jabbar.
+\newblock {MorphPiece}: A linguistic tokenizer for large language models.
+\newblock \emph{arXiv preprint arXiv:2307.07262}, 2024.
+
+\bibitem[Kudo and Richardson(2018)]{kudo2018sentencepiece}
+Taku Kudo and John Richardson.
+\newblock {SentencePiece}: A simple and language independent subword tokenizer
+  and detokenizer for neural text processing.
+\newblock In \emph{Proceedings of the 2018 Conference on Empirical Methods in
+  Natural Language Processing: System Demonstrations}, pages 66--71, 2018.
+
+\bibitem[Land and Meister(2026)]{land2026boundary}
+Sander Land and Clara Meister.
+\newblock Explicit boundary markers for subword vocabularies.
+\newblock \emph{arXiv preprint arXiv:2608.08847}, 2026.
+
+\bibitem[Liu et~al.(2025)Liu, Hayase, Hofmann, Oh, Smith, and
+  Choi]{liu2025superbpe}
+Alisa Liu, Jonathan Hayase, Valentin Hofmann, Sewoong Oh, Noah~A. Smith, and
+  Yejin Choi.
+\newblock {SuperBPE}: Space travel for language models.
+\newblock In \emph{Conference on Language Modeling (COLM)}, 2025.
+\newblock arXiv:2503.13423.
+
+\bibitem[Makowski and Guter(2026)]{makowski2026functionalizer}
+Connor Makowski and Willem Guter.
+\newblock The functionalizer: Lossless functional decomposition for subword
+  tokenization.
+\newblock \emph{arXiv preprint arXiv:2609.15991}, 2026.
+
+\bibitem[Minixhofer et~al.(2024)Minixhofer, Ponti, and
+  Vuli{\'c}]{minixhofer2024zett}
+Benjamin Minixhofer, Edoardo~Maria Ponti, and Ivan Vuli{\'c}.
+\newblock Zero-shot tokenizer transfer.
+\newblock In \emph{Advances in Neural Information Processing Systems
+  (NeurIPS)}, 2024.
+
+\bibitem[Pagnoni et~al.(2024)Pagnoni, Pasunuru, Rodriguez, Nguyen, Muller, Li,
+  Zhou, Yu, Weston, Zettlemoyer, Ghosh, Lewis, Holtzman, and
+  Iyer]{pagnoni2024blt}
+Artidoro Pagnoni, Ram Pasunuru, Pedro Rodriguez, John Nguyen, Benjamin Muller,
+  Margaret Li, Chunting Zhou, Lili Yu, Jason Weston, Luke Zettlemoyer, Gargi
+  Ghosh, Mike Lewis, Ari Holtzman, and Srinivasan Iyer.
+\newblock Byte latent transformer: Patches scale better than tokens.
+\newblock \emph{arXiv preprint arXiv:2412.09871}, 2024.
+
+\bibitem[Radford et~al.(2019)Radford, Wu, Child, Luan, Amodei, and
+  Sutskever]{radford2019gpt2}
+Alec Radford, Jeffrey Wu, Rewon Child, David Luan, Dario Amodei, and Ilya
+  Sutskever.
+\newblock Language models are unsupervised multitask learners.
+\newblock \emph{OpenAI Technical Report}, 2019.
+
+\bibitem[Reif et~al.(2026)Reif, Kaplan, and Schwartz]{reif2026cobpe}
+Yuval Reif, Guy Kaplan, and Roy Schwartz.
+\newblock More than words: Compositional tokenization for efficient language
+  models.
+\newblock In \emph{Conference on Language Modeling (COLM)}, 2026.
+
+\bibitem[Schmidt et~al.(2025)Schmidt, Reddy, Tanner, and
+  Pinter]{schmidt2025boundlessbpe}
+Craig~W. Schmidt, Varshini Reddy, Chris Tanner, and Yuval Pinter.
+\newblock Boundless byte pair encoding: Breaking the pre-tokenization barrier.
+\newblock \emph{arXiv preprint arXiv:2504.00178}, 2025.
+
+\bibitem[Schuster and Nakajima(2012)]{schuster2012wordpiece}
+Mike Schuster and Kaisuke Nakajima.
+\newblock Japanese and {Korean} voice search.
+\newblock In \emph{Proceedings of the 2012 IEEE International Conference on
+  Acoustics, Speech and Signal Processing (ICASSP)}, pages 5149--5152, 2012.
+
+\bibitem[Semenov and Popel(2025)]{semenov2025inca}
+Kirill Semenov and Martin Popel.
+\newblock Inca and india: Inline casing and diacritization preprocessing for
+  robust-to-noise tokenization and interpretability.
+\newblock In \emph{Tokenization Workshop}, 2025.
+
+\bibitem[Sennrich et~al.(2016)Sennrich, Haddow, and Birch]{sennrich2016bpe}
+Rico Sennrich, Barry Haddow, and Alexandra Birch.
+\newblock Neural machine translation of rare words with subword units.
+\newblock In \emph{Proceedings of the 54th Annual Meeting of the Association
+  for Computational Linguistics (ACL)}, pages 1715--1725, 2016.
+
+\bibitem[Tao et~al.(2024)Tao, Liu, Dou, Muennighoff, Wan, Luo, Lin, and
+  Wong]{tao2024vocab}
+Chaofan Tao, Qian Liu, Longxu Dou, Niklas Muennighoff, Zhongwei Wan, Ping Luo,
+  Min Lin, and Ngai Wong.
+\newblock Scaling laws with vocabulary: Larger models deserve larger
+  vocabularies.
+\newblock In \emph{Advances in Neural Information Processing Systems
+  (NeurIPS)}, 2024.
+
+\end{thebibliography}

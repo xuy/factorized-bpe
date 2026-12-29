@@ -1,0 +1,62 @@
+{
+  "arc_easy": {
+    "acc_byte_norm": 0.484,
+    "acc_raw": 0.488,
+    "mean_bpb_margin": -0.02609,
+    "n": 500
+  },
+  "arc_easy_acc": 0.484,
+  "hellaswag": {
+    "acc_byte_norm": 0.374,
+    "acc_raw": 0.332,
+    "mean_bpb_margin": -0.08688,
+    "n": 500
+  },
+  "hellaswag_acc": 0.374,
+  "openbookqa": {
+    "acc_byte_norm": 0.3,
+    "acc_raw": 0.19,
+    "mean_bpb_margin": -0.3583,
+    "n": 500
+  },
+  "openbookqa_acc": 0.3,
+  "lambada": {
+    "lambada_final_word_bpb": 1.0411,
+    "n": 400
+  },
+  "lambada_bpb": 1.0411,
+  "cute_char_access": {
+    "acc_byte_norm": 0.425,
+    "acc_raw": 0.425,
+    "mean_bpb_margin": -0.54538,
+    "n": 80
+  },
+  "cute_char_access_acc": 0.425,
+  "code_id_snake": {
+    "acc_byte_norm": 1.0,
+    "acc_raw": 1.0,
+    "mean_bpb_margin": 1.09475,
+    "n": 40
+  },
+  "code_id_snake_acc": 1.0,
+  "code_id_camel": {
+    "acc_byte_norm": 1.0,
+    "acc_raw": 1.0,
+    "mean_bpb_margin": 0.82535,
+    "n": 40
+  },
+  "code_id_camel_acc": 1.0,
+  "arith_3digit": {
+    "acc_byte_norm": 0.23333,
+    "acc_raw": 0.23333,
+    "mean_bpb_margin": -0.22134,
+    "n": 60
+  },
+  "arith_3digit_acc": 0.23333,
+  "throughput": {
+    "bs1_ms_per_fwd": 10.17,
+    "bs1_tok_per_sec": 50342.4,
+    "bs16_ms_per_fwd": 21.619,
+    "bs16_tok_per_sec": 378932.0
+  }
+}
