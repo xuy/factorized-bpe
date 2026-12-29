@@ -12,7 +12,7 @@ Across **25 complete runs** spanning **5 tokenizers** (`V = 65,536`, identical a
 3. **Trick 2 — Dual-Marker `<S>…<E>` Free-Space BPE (`fac_nocap`):**
    - Improves English (`-0.016 → -0.010 → -0.006` vs. `std_clean`) and Multilingual (`-0.028 → -0.014 → -0.013` vs. `std_clean`), and matches `std_clean` on `snake_case` code.
    - **Structural `camelCase` tax widens monotonically across `30.7×` compute:** Relative to `std_clean`, `<S>…<E>`'s `camelCase` penalty grew from **`+0.0450` (`25M`) → `+0.0626` (`85M`) → `+0.0749` (`200M` Iso-FLOP; `+0.0661` Iso-Byte)**, causing `fac_nocap` to fall *behind* static `std_clean` on overall weighted BPB at 200M (`1.0316` vs. `1.0265` Iso-FLOP; `1.0273` vs. `1.0239` Iso-Byte).
-4. **Our Clean-Room Improvement — Single-Marker `<W>` Free-Space BPE (`fac_w_only`):**
+4. **Our Improvement — Single-Marker `<W>` Free-Space BPE (`fac_w_only`):**
    - Drops `<E>` completely using a 1-line deterministic Unicode letter-boundary decoder (`100%` UTF-8 lossless) and **ranks `#1` overall at ALL 3 scales (`25M`, `85M`, `200M`) on BOTH Iso-FLOP and Iso-Byte**:
      - **200M Overall:** **`1.0198` Iso-FLOP** (`-0.0306` vs. `std_gpt4`, `-0.0284` vs. `std_o200k`, `-0.0066` vs. `std_clean`, `-0.0117` vs. `fac_nocap`) and **`1.0171` Iso-Byte** (`-0.0329` vs. `std_gpt4`, `-0.0311` vs. `std_o200k`).
      - **200M English:** `#1` of all 5 arms (`1.0305` Iso-FLOP / `1.0284` Iso-Byte; `-0.0099` vs. `std_clean`, `-0.0052` vs. `std_gpt4`).

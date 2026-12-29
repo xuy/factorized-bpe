@@ -6,7 +6,7 @@
 
 Standard byte-level BPE tokenizers (such as GPT-4's `cl100k_base`) inherit two structural artifacts that fragment a language model's representations: (1) their pre-tokenization regular expression glues punctuation and newlines onto adjacent letters, giving every code identifier multiple unrelated token IDs (`user`, `_user`, `(user`, `.user`), and (2) they attach leading spaces to words, duplicating nearly every natural-language vocabulary entry (`"apple"` vs. `" apple"`). Recent frontier systems have moved toward *Factorized BPE*—combining clean punctuation separation, explicit word-boundary wrappers (`<S>…<E>`) with implicit inter-word spaces, and `<CAP>` capitalization folding—yet no controlled open study has isolated which component actually drives pretraining gains, or whether those components help or hurt different domains.
 
-We conduct a clean-room, multi-scale empirical decomposition at matched vocabulary size (`V = 65,536`), identical non-embedding and embedding parameter counts, and unbiased exact post-cooldown Bits-Per-Byte (BPB) across English prose, 8-script Multilingual text, `snake_case` code (Python/Rust/C++), and `camelCase` code (JS/TS/Java/Go), spanning **`25M → 85M → 200M`** non-embedding parameters (**`30.7×` compute**, including both `cl100k` and `o200k` GPT-style baselines and 200M downstream evaluations), plus a paired **`1.25%` vs. `25%` code-exposure** and **equal-token** follow-up study. We find that the three mechanisms pull in distinct—and on code, opposing—directions:
+We conduct a multi-scale empirical decomposition at matched vocabulary size (`V = 65,536`), identical non-embedding and embedding parameter counts, and unbiased exact post-cooldown Bits-Per-Byte (BPB) across English prose, 8-script Multilingual text, `snake_case` code (Python/Rust/C++), and `camelCase` code (JS/TS/Java/Go), spanning **`25M → 85M → 200M`** non-embedding parameters (**`30.7×` compute**, including both `cl100k` and `o200k` GPT-style baselines and 200M downstream evaluations), plus a paired **`1.25%` vs. `25%` code-exposure** and **equal-token** follow-up study. We find that the three mechanisms pull in distinct—and on code, opposing—directions:
 
 1. **Clean punctuation-isolating pre-tokenization alone** (100% static, drop-in compatible with existing inference engines) delivers a large, scale-persistent **`-0.11` to `-0.14` BPB** coding improvement in a low-code (`1.16%`) mixture across `25M → 85M → 200M` (`30.7×` compute), while leaving natural language slightly worse (`+0.002` to `+0.005` BPB) and expanding code tokens by `+26%`. In our follow-up at `25%` code exposure, that code gain shrinks by **69%** (`-0.055` BPB at equal bytes; `-0.028` BPB at equal training tokens).
 2. **Dual-marker `<S>…<E>` free-space unification** improves English prose (`-0.006` to `-0.016` BPB vs. `std_clean`) and Multilingual text (`-0.013` to `-0.028` BPB) while tying clean static BPE on `snake_case` code—but imposes a **monotonically widening `+0.045 → +0.063 → +0.075` BPB** structural tax on `camelCase` code across `25M → 85M → 200M` because word-end `<E>` tags shatter compound subwords into four disjoint surface forms. By `200M`, this tax pushes dual-marker `<S>…<E>` *behind* static `std_clean` overall.
@@ -31,7 +31,7 @@ An alternative paradigm—which we call **Factorized BPE**—attempts to elimina
 
 While bundled Factorized BPE consistently outperforms GPT-4 BPE in end-to-end pretraining, bundling three changes together obscures **causal attribution**. Does the coding gain come from clean punctuation rules or from `<S>…<E>` wrappers? Does `<CAP>` help at standard vocabulary sizes (`65k`), or only under extreme vocabulary pruning? And does wrapping entire words in `<S>…<E>` introduce hidden failure modes on non-Python `camelCase` code?
 
-This report answers those questions through a controlled, clean-room experimental sequence, and introduces a simpler **Single-Marker `<W>`** formulation that resolves the main structural flaw we uncover in dual-marker `<S>…<E>` tokenization.
+This report answers those questions through a controlled experimental sequence, and introduces a simpler **Single-Marker `<W>`** formulation that resolves the main structural flaw we uncover in dual-marker `<S>…<E>` tokenization.
 
 ---
 
@@ -250,7 +250,7 @@ Replacing dual `<S>…<E>` markers with **Single-Marker `<W>` Free-Space BPE (`f
 
 All from-scratch models use AdamW (`β1=0.9, β2=0.95`, `weight_decay=0.1` on 2D weights, gradient clip `1.0`), `bf16` mixed precision with `torch.compile`, and RAM-resident `uint16` shards (`RAMShardLoader`) sustaining 98–100% GPU utilization across all 85+ training runs.
 
-## Appendix B: Clean-Room Open-Source Reproduction Map
+## Appendix B: Open-Source Reproduction Map
 
 All code, tokenizer definitions, dataset builders, and archived summary tables are 100% self-contained in `scaling_exp/` using exclusively public HuggingFace datasets (`HuggingFaceFW/fineweb-edu`, `nick007x/github-code-2025`, `wikimedia/wikipedia`):
 

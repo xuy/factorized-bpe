@@ -2,7 +2,7 @@
 
 **Eric Xu** (ai.codes) — **[Read the Paper (PDF)](paper/main.pdf)** · **[LaTeX Source](paper/main.tex)** · **[Results Index](results/README.md)** · **[Exposure & Qwen Follow-Up](boundary/REPORT.md)**
 
-> Clean-room, 100% open-data code, tokenizer definitions, training logs, and per-example evaluation artifacts for **85+ controlled experiments** spanning `25M → 85M → 200M` from-scratch scaling (`30.7×` compute), a paired `1.25%` vs.\ `25%` code-exposure and equal-token study, and pretrained Qwen2.5-1.5B / Qwen3.5-0.8B / Qwen3.5-35B-A3B interventions.
+> Open-source code, tokenizer definitions, training logs, and per-example evaluation artifacts for **85+ controlled experiments** spanning `25M → 85M → 200M` from-scratch scaling (`30.7×` compute), a paired `1.25%` vs. `25%` code-exposure and equal-token study, and pretrained Qwen2.5-1.5B / Qwen3.5-0.8B / Qwen3.5-35B-A3B interventions.
 
 ![Multi-Scale Tokenizer Decomposition](results/trend_clean/trend_curves.png)
 

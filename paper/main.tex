@@ -109,7 +109,7 @@ Recent studies already establish two pieces of this puzzle on natural-language p
 \end{itemize}
 
 \paragraph{Headline answers and paper roadmap.}
-We answer these questions in a clean-room sequence of 85+ controlled experiments built entirely on public datasets. Rather than a single benchmark sweep, the paper follows a causal detective story:
+We answer these questions in a sequence of 85+ controlled experiments built entirely on public datasets. Rather than a single benchmark sweep, the paper follows a causal detective story:
 \begin{enumerate}
   \item \textbf{Decompose the bundle (Section~\ref{sec:ablation}):} A $50\text{M}$-parameter ablation shows that punctuation hygiene and free-space unification are orthogonal: static punctuation splitting delivers the entire code win, free-space unification delivers the English and Multilingual win, and \tok{<CAP>} folding adds no BPB benefit at $V=65{,}536$.
   \item \textbf{Diagnose \tok{camelCase} fragmentation and introduce \singlemarker{} (Sections~\ref{sec:design} and~\ref{sec:multiscale}):} Across $25\text{M}\to 85\text{M}\to 200\text{M}$ parameters ($30.7\times$ compute), we show that dual-marker \tok{<S>\dots<E>} suffers a \tok{camelCase} penalty that \emph{grows worse with scale}. Dropping the redundant \tok{<E>} marker yields \textbf{\singlemarker}, which wins overall at every scale, dominates on LAMBADA final-word BPB, and compresses better than both \cleanstatic{} and \dualmarker{}---while candidly noting that English/Multilingual margins over GPT-4 narrow gently with scale and $200\text{M}$ character/arithmetic probes remain mixed.
