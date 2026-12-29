@@ -1,5 +1,5 @@
 """
-Clean-Room 4-Arm Tokenizer Suite for the 3-Scale Trend Study (all V = 65,536, 100% UTF-8 lossless).
+5-Arm Tokenizer Suite for the 3-Scale Trend Study (all V = 65,536, 100% UTF-8 lossless).
 
 Fixes every blemish uncovered in our 50M pilot & live Claude API verification:
   - Full binary operator spacing set (matches real Claude: =, ==, !=, <, >, <=, >=, +=, -=, &&, ||, =>, ->, etc.)
